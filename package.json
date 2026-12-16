@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --test --experimental-strip-types tests/copilotkit.test.mjs tests/validation.test.mjs tests/envelope.test.mjs tests/components.test.mjs",
+    "test": "node --test --experimental-strip-types tests/copilotkit.test.mjs tests/validation.test.mjs tests/envelope.test.mjs tests/components.test.mjs tests/envelope-robust.test.mjs",
     "lint": "oxlint src tests",
     "preview": "vite preview"
   },

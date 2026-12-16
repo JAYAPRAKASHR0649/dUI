@@ -33,6 +33,7 @@ import { luveloA2uiCatalog } from "./a2ui/catalog";
 import A2UISkeleton from "./a2ui/A2UISkeleton";
 import A2UIMessage, { readA2UIEnvelope, type A2UIEnvelope } from "./a2ui/A2UIMessage";
 import { looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
+import { ReasoningPanel, splitReasoning, type Reasoning } from "./a2ui/reasoning";
 import ClinicalContext from "./ClinicalContext";
 import { useClinicalContext } from "./useClinicalContext";
 import PatientContextCard from "./components/PatientContextCard";
@@ -118,6 +119,26 @@ function formatFinalResult(value: unknown): string {
     return "```json\n" + JSON.stringify(parsed, null, 2) + "\n```";
 }
 // Render from display copies only. Agent history is never modified.
+/**
+ * Reasoning for a reply that arrived without any: a short, plain explanation
+ * based on the kind of reply, so every answer is preceded by reasoning.
+ */
+function fallbackReasoning(body: string, isLocalReply: boolean): Reasoning {
+    if (isLocalReply) return { title: "Handling your request", text: "I could not complete this request, so I am letting you know what happened.", justification: "Telling you right away lets you retry or continue without waiting." };
+    const envelope = readA2UIEnvelope(body);
+    if (envelope) {
+        const summary = envelope.textFallback.replace(/\n?API Name:[^\n]*\s*$/i, "").trim();
+        return { title: "Preparing your view", justification: "A structured view makes the details quicker to scan and compare than plain text.", text: summary ? `I gathered the details you asked for and arranged them for easy reading. ${summary}` : "I gathered the details you asked for and arranged them for easy reading." };
+    }
+    const kind = parseAgentResponse(body).apiName;
+    if (kind === "diagnosis") return { title: "Reviewing the clinical picture", text: "I reviewed the clinical description and prepared the most likely diagnoses for your review.", justification: "Listing the likely diagnoses with matching and missing symptoms helps you decide what to check next." };
+    if (kind === "attachment") return { title: "Reviewing the attached file", text: "I read the attached file and summarised the clinically relevant findings.", justification: "Pulling out the key findings saves you reading the whole document." };
+    if (kind === "followupquestions") return { title: "Gathering more details", text: "I need a little more information to narrow this down, so I prepared a few follow-up questions.", justification: "Your answers will make the next result more accurate." };
+    if (kind === "medicalquestion") return { title: "Answering a medical question", text: "I answered your question from general medical knowledge and kept it short.", justification: "A short, direct answer is easiest to use during care." };
+    if (kind === "hypothesis") return { title: "Exploring a possible condition", text: "I looked more closely at the condition you selected and summarised what supports or argues against it.", justification: "Weighing the evidence for one condition helps confirm or rule it out." };
+    return { title: "Answering your message", text: "I read your message and prepared a reply.", justification: "This answers what you asked as directly as possible." };
+}
+
 function getDisplayResponse(raw: string) {
     const parsed = parseAgentResponse(raw);
     const clean = parsed.cleanContent
@@ -402,6 +423,12 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         updateScrollButton();
     }
 
+    // Reasoning: replies that arrived during this session type out their
+    // reasoning first; the answer is revealed once typing finishes.
+    const liveIds = useRef(new Set<string>());
+    const [typedIds, setTypedIds] = useState<ReadonlySet<string>>(() => new Set());
+    const markTyped = useCallback((id: string) => setTypedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id))), []);
+
     // Keep ordinary messages together so the standard renderer can associate
     // tool calls with tool results. Split only around completed diagnosis cards.
     const rows: Array<
@@ -412,6 +439,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         | { kind: "medical"; key: string; content: string }
         | { kind: "a2ui"; key: string; envelope: A2UIEnvelope }
         | { kind: "a2ui-loading"; key: string }
+        | { kind: "reasoning"; key: string; id: string; reasoning?: Reasoning; thinking: boolean; live: boolean; animate: boolean }
     > = [];
     let pending: ChatMessage[] = [];
     const flush = () => {
@@ -461,13 +489,33 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
             return;
         }
 
+        const split = isLocalReply ? null : splitReasoning(message.content);
+        const body = split ? split.rest : message.content;
+        const isLatest = index > lastUserIndex && index === messages.length - 1;
+        if (isRunning && index > lastUserIndex && !isLocalReply) liveIds.current.add(message.id);
+
         // Buffer plain-text assistant replies until the run completes so API Name
-        // markers do not flash during DxGPT runs.
+        // markers do not flash during DxGPT runs; show the reasoning as it streams.
         if (isRunning && index > lastUserIndex && !isLocalReply) {
+            if (isLatest) {
+                flush();
+                rows.push({ kind: "reasoning", key: `${message.id}-reasoning`, id: message.id, reasoning: split?.reasoning,
+                    thinking: !split?.reasoning, live: true, animate: true });
+            }
             return;
         }
 
-        const envelope = isLocalReply ? null : readA2UIEnvelope(message.content);
+        const reasoning = split?.reasoning ?? (body.trim() ? fallbackReasoning(body, isLocalReply) : undefined);
+        if (reasoning) {
+            const animate = liveIds.current.has(message.id) && !typedIds.has(message.id);
+            flush();
+            rows.push({ kind: "reasoning", key: `${message.id}-reasoning`, id: message.id, reasoning,
+                thinking: false, live: false, animate });
+            // Hold the answer back until its reasoning has finished typing.
+            if (animate) return;
+        }
+
+        const envelope = isLocalReply ? null : readA2UIEnvelope(body);
         if (envelope) {
             flush();
             rows.push({ kind: "a2ui", key: message.id, envelope });
@@ -475,17 +523,17 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         }
         // A broken or unsupported A2UI reply: show its plain-text fallback, never raw JSON.
         // While the reply is still streaming, show a skeleton instead of partial JSON.
-        if (!isLocalReply && message.role === "assistant" && looksLikeA2UIEnvelope(message.content)) {
+        if (!isLocalReply && message.role === "assistant" && looksLikeA2UIEnvelope(body)) {
             flush();
             if (isRunning && index === messages.length - 1) {
                 rows.push({ kind: "a2ui-loading", key: message.id });
             } else {
-                pending.push({ ...message, content: readA2UIFallbackText(message.content) });
+                pending.push({ ...message, content: readA2UIFallbackText(body) });
             }
             return;
         }
 
-        const parsed = getDisplayResponse(message.content);
+        const parsed = getDisplayResponse(body);
 
         if (parsed.apiName === "medicalquestion" && parsed.cleanContent) {
             flush();
@@ -509,6 +557,11 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         }
     });
     flush();
+    // Waiting for the first words of a reply: show the reasoning panel thinking.
+    if (isRunning && lastUserIndex >= 0 && !messages.slice(lastUserIndex + 1).some((m) => m.role === "assistant" && typeof m.content === "string" && m.content.trim())
+        && !hiddenRequests.has(messages[lastUserIndex].id)) {
+        rows.push({ kind: "reasoning", key: `${messages[lastUserIndex].id}-thinking`, id: "", thinking: true, live: true, animate: true });
+    }
 
     // Track only responses actually rendered in the main transcript.
     // Hidden hypothesis requests and tool acknowledgements do not trigger this.
@@ -557,6 +610,9 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
                             <MedicalQuestionResults content={row.content} />
                         ) : row.kind === "answers" ? (
                             <FollowUpAnswersBubble content={row.content} />
+                        ) : row.kind === "reasoning" ? (
+                            <ReasoningPanel reasoning={row.reasoning} thinking={row.thinking} live={row.live} animate={row.animate}
+                                onDone={row.id ? () => markTyped(row.id) : undefined} />
                         ) : row.kind === "a2ui" ? (
                             <A2UIMessage envelope={row.envelope} />
                         ) : row.kind === "a2ui-loading" ? (

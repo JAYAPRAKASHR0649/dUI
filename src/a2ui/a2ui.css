@@ -388,3 +388,53 @@
     background: #FDEBEE; border-color: #F6B8C3; border-left-color: #BE1230; color: #8E0E24;
 }
 .la-alert svg { color: #BE1230; }
+
+/* Agent reasoning panel (shown above the component) */
+.la-reason {
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    box-sizing: border-box; margin: 6px 0 8px; border: 1px solid #F1E4E7; border-radius: 14px;
+    background: #FFF7F8; color: #1A1A2E; overflow: hidden;
+}
+.la-reason-head {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px;
+    background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.la-reason-pill {
+    flex: none; padding: 2px 10px; border: 1px solid #F6B8C3; border-radius: 999px; background: #fff;
+    color: #BE1230; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+}
+.la-reason-label { flex: 1; font-size: 13px; font-weight: 700; }
+.la-reason .la-chev { color: #6B7280; }
+.la-reason-body { padding: 0 14px 12px; font-size: 12.5px; line-height: 1.6; color: #4B5563; font-style: italic; }
+.la-reason-title { font-weight: 700; color: #1A1A2E; margin-bottom: 6px; }
+.la-reason-body p { margin: 0; white-space: pre-wrap; }
+.la-reason-head:focus-visible { outline: 2px solid #BE1230; outline-offset: -2px; border-radius: 14px; }
+
+/* Reasoning: primary colour pattern (#BE1230) */
+.la-reason { border: 1px solid #F6B8C3; border-left: 4px solid #BE1230; background: linear-gradient(135deg, #FFF5F7 0%, #FDEBEE 100%); }
+.la-reason-head { background: linear-gradient(90deg, rgba(190, 18, 48, .08), rgba(190, 18, 48, 0)); }
+.la-reason-pill { background: linear-gradient(135deg, #D7193B 0%, #BE1230 55%, #9C0E27 100%); border-color: #BE1230; color: #fff; }
+.la-reason-label { color: #BE1230; }
+.la-reason .la-chev { color: #BE1230; }
+.la-reason-body { padding-top: 6px; color: #5E0918; }
+.la-reason-title { color: #8E0E24; }
+
+/* Reasoning: live state (thinking dots, typing caret) */
+.la-reason { animation: la-reason-in .25s ease; }
+@keyframes la-reason-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.la-dots i { font-style: normal; animation: la-dot 1.2s infinite; opacity: .2; }
+.la-dots i:nth-child(2) { animation-delay: .2s; }
+.la-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes la-dot { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+.la-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: #BE1230; animation: la-blink .9s steps(1) infinite; }
+@keyframes la-blink { 50% { opacity: 0; } }
+.la-reason-wait { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 2px; }
+.la-reason-wait .la-sk { background: linear-gradient(90deg, #FCE4E8 25%, #F9CBD3 37%, #FCE4E8 63%); background-size: 400% 100%; }
+.la-reason-wait .la-sk:last-child { width: 60%; }
+.la-reason-busy { border-left-color: #E0475F; }
+@media (prefers-reduced-motion: reduce) { .la-reason, .la-dots i, .la-caret { animation: none; } .la-dots i { opacity: 1; } }
+
+/* Reasoning / Justification parts */
+.la-reason-part { display: flex; flex-direction: column; gap: 2px; }
+.la-reason-part + .la-reason-part { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #F6B8C3; }
+.la-reason-tag { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #BE1230; }

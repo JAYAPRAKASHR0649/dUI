@@ -14,6 +14,41 @@ export interface A2UIEnvelope {
     textFallback: string;
     surfaceId: string;
     operations: Obj[];
+    /** The agent's short explanation of how it approached the request, if sent. */
+    reasoning?: { title?: string; text: string };
+}
+
+/**
+ * Removes internal details from reasoning text: API / tool / service names,
+ * snake_case identifiers and URLs. "I called GetPatientVisitsAPI and got 4 visits"
+ * becomes "I checked the patient's records and got 4 visits".
+ */
+export function sanitizeReasoning(text: string): string {
+    const INTERNAL = "[A-Za-z][A-Za-z0-9]*(?:API|Api|Service|Endpoint|Tool|Action|Agent)";
+    return text
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(new RegExp(`\\bI\\s+(?:called|used|invoked|queried|ran|hit|executed)\\s+(?:the\\s+)?${INTERNAL}\\b(?:\\s+(?:API|tool|endpoint|service|action))?`, "g"), "I checked the patient's records")
+        .replace(new RegExp(`\\b(?:the\\s+)?${INTERNAL}\\b(?:\\s+(?:API|tool|endpoint|service|action))?`, "g"), "the patient's records")
+        .replace(/\b[a-z]+(?:_[a-z0-9]+)+\b/g, "")
+        .replace(/\s{2,}/g, " ")
+        .replace(/\s+([.,;])/g, "$1")
+        .trim();
+}
+
+/** Reads the optional "reasoning" field: a string, or {title?, text|summary|steps}. */
+export function readReasoning(v: unknown): { title?: string; text: string; justification?: string } | undefined {
+    if (typeof v === "string") { const t = sanitizeReasoning(v); return t ? { text: t } : undefined; }
+    const o = asObj(v);
+    const body = [o.text, o.summary, o.content, o.steps].find((x) => typeof x === "string" || Array.isArray(x));
+    const text = Array.isArray(body) ? body.map((x) => String(x)).join("\n") : typeof body === "string" ? body.trim() : "";
+    if (!text) return undefined;
+    const clean = sanitizeReasoning(text);
+    if (!clean) return undefined;
+    const title = typeof o.title === "string" && o.title.trim() ? sanitizeReasoning(o.title) : undefined;
+    const justification = typeof o.justification === "string" ? sanitizeReasoning(o.justification) : "";
+    const r: { title?: string; text: string; justification?: string } = title ? { title, text: clean } : { text: clean };
+    if (justification) r.justification = justification;
+    return r;
 }
 
 const KNOWN = new Set(LUVELO_A2UI_COMPONENT_NAMES);
@@ -67,6 +102,39 @@ export function repairJson(text: string): string {
     return out.join("");
 }
 
+/**
+ * Finds the envelope JSON inside a reply that may carry other text around it
+ * (an "API Name: …" line after it, a sentence or code fence before it). Returns
+ * the balanced {…} object that contains "a2ui_operations", or — when the reply
+ * is cut off — everything from its opening brace. Strings are respected, so
+ * braces inside values do not confuse it.
+ */
+export function extractEnvelopeJson(content: string): string | null {
+    const text = String(content ?? "");
+    const key = text.indexOf('"a2ui_operations"');
+    if (key < 0) return null;
+    // The envelope's opening brace: the outermost "{" before the key that is
+    // still open at the key (scan once, tracking depth outside strings).
+    let start = -1, depth = 0, inStr = false, esc = false;
+    for (let i = 0; i < key; i++) {
+        const ch = text[i];
+        if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true;
+        else if (ch === "{") { if (depth === 0) start = i; depth++; }
+        else if (ch === "}") { depth = Math.max(0, depth - 1); if (depth === 0) start = -1; }
+    }
+    if (start < 0) return null;
+    depth = 0; inStr = false; esc = false;
+    for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true;
+        else if (ch === "{" || ch === "[") depth++;
+        else if (ch === "}" || ch === "]") { depth--; if (depth === 0) return text.slice(start, i + 1); }
+    }
+    return text.slice(start).replace(/\s*```\s*$/, "");
+}
+
 function parseLenient(text: string): unknown {
     try {
         return JSON.parse(text);
@@ -82,8 +150,7 @@ function parseLenient(text: string): unknown {
 /** True when the text is (or tries to be) an A2UI envelope, even a broken one. */
 export function looksLikeA2UIEnvelope(content: unknown): boolean {
     if (typeof content !== "string") return false;
-    const text = stripFence(content);
-    return text.startsWith("{") && text.includes("a2ui_operations");
+    return extractEnvelopeJson(content) !== null;
 }
 
 /**
@@ -91,7 +158,7 @@ export function looksLikeA2UIEnvelope(content: unknown): boolean {
  * reaches the user.
  */
 export function readA2UIFallbackText(content: unknown): string {
-    const text = typeof content === "string" ? stripFence(content) : "";
+    const text = typeof content === "string" ? (extractEnvelopeJson(content) ?? stripFence(content)) : "";
     const data = asObj(parseLenient(text));
     if (typeof data.text_fallback === "string" && data.text_fallback.trim()) return data.text_fallback.trim();
     const match = /"text_fallback"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text);
@@ -342,9 +409,10 @@ export function normalizeComponents(input: Obj[]): Obj[] {
 /** Returns the parsed envelope, or null when the text is not a usable A2UI reply. */
 export function readA2UIEnvelope(content: unknown): A2UIEnvelope | null {
     if (typeof content !== "string" || content.length > 200_000) return null;
-    const text = stripFence(content);
-    if (!text.startsWith("{") || !text.includes("a2ui_operations")) return null;
+    const text = extractEnvelopeJson(content);
+    if (!text) return null;
     const data = asObj(parseLenient(text));
+    if (!Array.isArray(data.a2ui_operations)) console.warn("[A2UI] Envelope rejected: JSON could not be parsed.");
     const ops = data.a2ui_operations;
     if (!Array.isArray(ops) || ops.length === 0) return null;
 
@@ -385,6 +453,7 @@ export function readA2UIEnvelope(content: unknown): A2UIEnvelope | null {
     return {
         apiName: typeof data.api_name === "string" ? data.api_name : "",
         textFallback: typeof data.text_fallback === "string" ? data.text_fallback : "",
+        reasoning: readReasoning(data.reasoning),
         surfaceId,
         operations: [
             // Force our catalog, whatever catalogId the agent wrote.
@@ -394,3 +463,89 @@ export function readA2UIEnvelope(content: unknown): A2UIEnvelope | null {
     };
 }
 
+/** text = what the agent understood and did; justification = why this answer / view fits. */
+export type Reasoning = { title?: string; text: string; justification?: string };
+
+/**
+ * Reads the agent's reasoning from the start of a reply, also while the reply
+ * is still streaming (the closing tag / quote may not have arrived yet).
+ *
+ * Two forms:
+ *   <reasoning title="Showing visits">I checked the patient's records…</reasoning>rest of reply
+ *   {"api_name":…,"text_fallback":…,"reasoning":{"title":"…","text":"…"},"a2ui_operations":…}
+ *
+ * `rest` is the reply without the tag form's block (JSON replies are unchanged:
+ * their reasoning stays in the envelope). `complete` is false while the
+ * reasoning text itself is still arriving.
+ */
+export function splitReasoning(content: string): { reasoning?: Reasoning; rest: string; complete: boolean } {
+    const text = String(content ?? "");
+    const tag = /^\s*<reasoning\b([^>]*)>([\s\S]*?)(<\/reasoning>|$)/i.exec(text);
+    if (tag) {
+        const title = /title\s*=\s*"([^"]*)"/i.exec(tag[1])?.[1];
+        const closed = Boolean(tag[3]);
+        if (!closed) return { reasoning: build(title, tag[2]), rest: "", complete: false };
+        let rest = text.slice(tag[0].length).trimStart();
+        // Optional <justification>…</justification> right after the reasoning.
+        const just = /^<justification\b[^>]*>([\s\S]*?)(<\/justification>|$)/i.exec(rest);
+        if (just) {
+            const done = Boolean(just[2]);
+            return { reasoning: build(title, tag[2], just[1]), rest: done ? rest.slice(just[0].length).trimStart() : "", complete: done };
+        }
+        if (/^<(j(u(s(t(i(f(i(c(a(t(i(o(n)?)?)?)?)?)?)?)?)?)?)?)?)?$/i.test(rest) && rest) return { reasoning: build(title, tag[2]), rest: "", complete: false };
+        rest = rest.trimStart();
+        return { reasoning: build(title, tag[2]), rest, complete: true };
+    }
+    // An opening tag still arriving ("<reaso…"): hold the reply back.
+    if (/^\s*<(r(e(a(s(o(n(i(n(g)?)?)?)?)?)?)?)?)?$/i.test(text) && text.trim()) return { rest: "", complete: false };
+
+    const trimmed = text.trim().replace(/^```(?:json|a2ui)?\s*/i, "");
+    // The envelope may follow a short line of other text; read from its first brace.
+    const brace = trimmed.indexOf("{");
+    const body = brace > 0 && /"(?:api_name|text_fallback|reasoning|a2ui_operations)"/.test(trimmed) ? trimmed.slice(brace) : trimmed;
+    if (body.startsWith("{")) {
+        const at = /"reasoning"\s*:\s*/.exec(body);
+        if (!at) return { rest: text, complete: true };
+        const after = body.slice(at.index + at[0].length);
+        if (after.startsWith('"')) {
+            const s = readJsonString(after);
+            return { reasoning: build(undefined, s.value), rest: text, complete: s.closed };
+        }
+        const title = field(after, "title");
+        const main = field(after, "text") ?? field(after, "summary");
+        const just = field(after, "justification");
+        return { reasoning: build(title?.value, main?.value ?? "", just?.value), rest: text, complete: Boolean(main?.closed && (!just || just.closed)) };
+    }
+    return { rest: text, complete: true };
+}
+
+function field(src: string, key: string) {
+    const m = new RegExp(`"${key}"\\s*:\\s*`).exec(src);
+    return m ? readJsonString(src.slice(m.index + m[0].length)) : undefined;
+}
+
+/** Reads a JSON string literal that may be cut off mid-way. */
+function readJsonString(src: string): { value: string; closed: boolean } {
+    if (!src.startsWith('"')) return { value: "", closed: false };
+    let i = 1, raw = "";
+    while (i < src.length) {
+        const ch = src[i];
+        if (ch === "\\") { raw += src.slice(i, i + 2); i += 2; continue; }
+        if (ch === '"') {
+            try { return { value: JSON.parse(`"${raw}"`) as string, closed: true }; } catch { return { value: raw, closed: true }; }
+        }
+        raw += ch; i++;
+    }
+    const safe = raw.replace(/\\(u[0-9a-fA-F]{0,3})?$/, "");
+    try { return { value: JSON.parse(`"${safe}"`) as string, closed: false }; } catch { return { value: safe, closed: false }; }
+}
+
+function build(title: string | undefined, text: string, justification?: string): Reasoning | undefined {
+    const t = sanitizeReasoning(text ?? "");
+    const h = title ? sanitizeReasoning(title) : "";
+    const j = justification ? sanitizeReasoning(justification) : "";
+    if (!t && !h) return undefined;
+    const r: Reasoning = h ? { title: h, text: t } : { text: t };
+    if (j) r.justification = j;
+    return r;
+}
