@@ -111,7 +111,7 @@
 .la-table td { padding: 8px 10px; border-bottom: 1px solid var(--la-divider); vertical-align: middle; }
 .la-table tbody tr:last-child td { border-bottom: 0; }
 .la-table tbody tr:hover td { background: #FAFBFD; }
-.la-idx { width: 32px; color: var(--la-muted); }
+.la-idx { width: 56px; white-space: nowrap; color: var(--la-muted); }
 .la-num-cell { font-variant-numeric: tabular-nums; }
 .la-empty { text-align: center; color: var(--la-muted); padding: 18px; }
 

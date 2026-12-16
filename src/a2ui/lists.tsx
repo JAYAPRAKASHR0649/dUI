@@ -25,6 +25,8 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
     searchable?: boolean;
     placeholder?: string;
 }) {
+    // Every table shows a serial-number column, unless the agent already sent one.
+    showIndex = !/^(#|s\.?\s*no\.?|sl\.?\s*no\.?|serial( no\.?| number)?|no\.?)$/i.test((columns[0] ?? "").trim());
     const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
     const [q, setQ] = useState("");
     const statusCol = columns.findIndex((c) => /^status$/i.test(c.trim()));
@@ -68,7 +70,7 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
                 <table className="la-table">
                     <thead>
                         <tr>
-                            {showIndex ? <th className="la-idx">#</th> : null}
+                            {showIndex ? <th className="la-idx">S.No</th> : null}
                             {columns.map((c, i) => (
                                 <th key={i} aria-sort={sort?.col === i ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
                                     <button type="button" onClick={() => onSort(i)}>
@@ -83,9 +85,9 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
                         {sorted.length === 0 ? (
                             <tr><td className="la-empty" colSpan={columns.length + (showIndex ? 1 : 0)}>{q ? "No matching rows." : "No data available."}</td></tr>
                         ) : (
-                            sorted.map((r) => (
+                            sorted.map((r, k) => (
                                 <tr key={r.i}>
-                                    {showIndex ? <td className="la-idx">{r.i + 1}</td> : null}
+                                    {showIndex ? <td className="la-idx">{k + 1}</td> : null}
                                     {columns.map((_, c) => (
                                         <td key={c} className={isNumeric(r.cells[c] ?? "") ? "la-num-cell" : ""}>{renderCell(r, c)}</td>
                                     ))}
