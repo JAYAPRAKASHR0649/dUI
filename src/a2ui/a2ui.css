@@ -382,3 +382,9 @@
 .la-pg-on, .la-pg-on:hover:not(:disabled) { background: var(--la-accent); border-color: var(--la-accent); color: #fff; }
 .la-pg-gap { color: var(--la-muted); padding: 0 2px; }
 .la-slist { max-height: none; }
+
+/* Alerts: primary red only, for every severity (the icon still shows the kind) */
+.la-alert.la-alert-error, .la-alert.la-alert-warning, .la-alert.la-alert-success, .la-alert.la-alert-info {
+    background: #FDEBEE; border-color: #F6B8C3; border-left-color: #BE1230; color: #8E0E24;
+}
+.la-alert svg { color: #BE1230; }
