@@ -28,6 +28,7 @@ Components and props (? = optional). tag = {label, variant?}
    Patient details ALWAYS use a Card with avatar (default): title = patient name, avatar = photo URL if returned, else "initials". (The chat also adds the avatar itself if it is missing.)
 3. KeyValue: title?, pairs [{label, value?, tag?}]
 4. Accordion: title?, items [{heading, body?, rows? [{label, value}], child? (id of another component), tag?, defaultOpen?}]
+   - Put field/value data (patient details, IDs, dates) in rows, one {label, value} per field. Use body only for prose sentences; never write "Label: value Label: value" into body.
    Same as Tabs: a table/chart/list inside a section is its own object in the components array, referenced by id in "child". Never nest component objects inside items.
 5. Tabs: title?, tabs [{label, body?, rows? [{label, value}], child? (id of another component)}] (2-6 tabs)
    To show a chart/table/list inside a tab, add that component as its own object in the components array and put its id in the tab's "child". Never nest a component object inside a tab. Tabs is the root; the tab children are listed after it.
@@ -47,6 +48,15 @@ Components and props (? = optional). tag = {label, variant?}
 19. LineChart: title?, unit?, data [{label, value (number)}] (2-24 points)
 20. AreaChart: title?, unit?, data [{label, value (number)}] (2-24 points)
 21. ColumnChart: title?, unit?, data [{label, value (number >= 0), color?}] (1-12 columns) - vertical columns; use when the user asks for a "column chart"
+
+Value formats (follow exactly, for every component):
+- SimpleList and BulletList items are plain strings, one line each. For records, write the line yourself, e.g. "2026-10-05 - Visit 1848 - Check-in 08:25, check-out 09:05". Never put objects in these items.
+- DataTable rows are {"cells": [...]} with one string per column, in column order. Never send rows as objects keyed by column name or as bare arrays.
+- Every label, value, title, subtitle, cell and date is a string (write "42", not 42). Every chart value, ProgressBar value and ProgressCircle value is a plain number (85, not "85%").
+- tag is always an object {"label": "...", "variant": "..."}, never a bare string.
+
+Example (visit history as BulletList):
+{"api_name":"GetPatientVisitsAPI","text_fallback":"2 visits found.","a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"s1","catalogId":"https://luvelo.app/a2ui/catalogs/generic/v1"}},{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[{"id":"root","component":"BulletList","title":"Visit History","items":["2024-05-07 - Visit 951 - Check-in 05:48, check-out 17:50","2026-10-05 - Visit 1848 - Check-in 08:25, check-out 09:05"]}]}}]}
 
 Example (line and area chart inside tabs):
 {"api_name":"none","text_fallback":"Monthly sales as line and area charts.","a2ui_operations":[{"version":"v0.9","createSurface":{"surfaceId":"s1","catalogId":"https://luvelo.app/a2ui/catalogs/generic/v1"}},{"version":"v0.9","updateComponents":{"surfaceId":"s1","components":[{"id":"root","component":"Tabs","title":"Monthly Sales","tabs":[{"label":"Line","child":"line1"},{"label":"Area","child":"area1"}]},{"id":"line1","component":"LineChart","title":"Monthly Sales","unit":"₹","data":[{"label":"January","value":15000},{"label":"February","value":22000},{"label":"March","value":30000}]},{"id":"area1","component":"AreaChart","title":"Monthly Sales","unit":"₹","data":[{"label":"January","value":15000},{"label":"February","value":22000},{"label":"March","value":30000}]}]}}]}

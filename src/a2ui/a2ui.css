@@ -318,7 +318,7 @@
 
 /* alerts */
 .la-alert { border-radius: 12px; padding: 11px 14px; border-width: 1px; border-left-width: 4px; }
-.la-alert-error { background: #FDEBEE; border-color: #F6B8C3; border-left-color: var(--la-accent); color: var(--la-accent-dark); }
+.la-alert-error { background: #FEF2F2; border-color: #FECACA; border-left-color: #DC2626; color: #B91C1C; }
 .la-alert-warning { background: #FFF8E6; border-color: #FBDFA0; border-left-color: #F59E0B; color: #92400E; }
 .la-alert-success { background: #ECF9F0; border-color: #B7E6C6; border-left-color: #16A34A; color: #166534; }
 .la-alert-info { background: #EEF5FF; border-color: #C6DBFB; border-left-color: #3B82F6; color: #1E40AF; }
@@ -342,5 +342,27 @@
 .la-search { border-color: var(--la-border); border-radius: 12px; background: var(--la-tint); }
 .la-search:focus-within { border-color: var(--la-accent); background: #fff; box-shadow: 0 0 0 3px rgba(190, 18, 48, .12); }
 
-.la-fallback { border-color: var(--la-border); border-radius: 14px; }
+.la-fallback { border-color: var(--la-border); border-radius: 14px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .la-card, .la-tab, .la-dl-item { transition: none; } }
+
+/* Data table: stay on brand inside hosts that style plain tables */
+.la-card .la-table { margin: 0; border-collapse: separate; border-spacing: 0; }
+.la-card .la-table th { background: var(--la-grad) !important; color: #fff !important; border: 0 !important; font-weight: 700; }
+.la-card .la-table th button { color: #fff; font-weight: 700; }
+.la-card .la-table td { border: 0 !important; border-bottom: 1px solid var(--la-divider) !important; }
+.la-card .la-table tbody tr:last-child td { border-bottom: 0 !important; }
+
+/* Component inside a tab / accordion section: keep breathing room, no double shadow */
+.la-tab-panel { padding: 12px; }
+.la-tab-child .la-card, .la-acc-body .la-tab-child .la-card {
+    border: 0; box-shadow: none; padding: 6px 8px; margin: 4px 0 0; border-radius: 12px;
+}
+.la-tab-child .la-card:hover { box-shadow: none; }
+.la-tab-child .la-card.la-flush { padding: 0; }
+.la-acc-body { padding: 10px 14px 14px; }
+.la-card .la-rows { padding: 0 2px; }
+
+/* Table: centered header and cells, one continuous header colour */
+.la-card .la-table th { background: var(--la-accent) !important; text-align: center !important; }
+.la-card .la-table th button { justify-content: center; text-align: center; }
+.la-card .la-table td { text-align: center !important; }

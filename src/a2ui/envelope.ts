@@ -1,4 +1,5 @@
 import { LUVELO_A2UI_CATALOG_ID, LUVELO_A2UI_COMPONENT_NAMES } from "./definitions.ts";
+import { coerceComponent, toText, validateComponent } from "./coerce.ts";
 
 /**
  * Parses the agent's plain-text A2UI envelope:
@@ -151,6 +152,58 @@ function asPatientCard(c: Obj): Obj | null {
     return card;
 }
 
+/** Words that make up field labels, so "Sam Last Name: X" splits as value "Sam" + label "Last Name". */
+const LABEL_WORDS = new Set(("first last middle display full given family preferred patient name national health id no number nhi mrn " +
+    "date of birth dob age gender sex phone mobile email address city country district status type marital blood group " +
+    "next kin contact occupation language religion registration facility clinic code art hiv regimen line start end").split(" "));
+
+/**
+ * Turns a section body the agent wrote as inline "Label: value" pairs
+ * (one per line, ;/| separated, or run together on one line) into rows.
+ * Returns null unless at least two pairs are found.
+ */
+export function bodyToRows(text: string): Array<{ label: string; value: string }> | null {
+    const t = text.trim();
+    if ((t.match(/:/g) ?? []).length < 2) return null;
+    const parts = t.split(/\s*(?:\n|;|\s\|\s|\u2022)\s*/).filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => /^[^:]{1,40}:\s*\S/.test(p))) {
+        return parts.map((p) => { const i = p.indexOf(":"); return { label: p.slice(0, i).trim(), value: p.slice(i + 1).trim().replace(/,$/, "") }; });
+    }
+    // Single run: split each "…words Label: " at the colon; the label is the
+    // trailing run of known label words (at least one word, leaving a value).
+    const segs = t.split(":");
+    if (!/^[^:]{1,40}$/.test(segs[0].trim())) return null;
+    const rows: Array<{ label: string; value: string }> = [];
+    let label = segs[0].trim();
+    for (let k = 1; k < segs.length; k++) {
+        const words = segs[k].trim().split(/\s+/);
+        if (k === segs.length - 1) { rows.push({ label, value: words.join(" ").replace(/[,.]$/, "") }); break; }
+        let cut = words.length - 1;
+        while (cut > 1 && LABEL_WORDS.has(words[cut - 1].toLowerCase().replace(/[^a-z]/g, ""))) cut--;
+        if (cut < 1) return null;
+        rows.push({ label, value: words.slice(0, cut).join(" ").replace(/,$/, "") });
+        label = words.slice(cut).join(" ");
+    }
+    return rows.length >= 2 && rows.every((r) => r.label && r.value) ? rows : null;
+}
+
+/** Alternative list names agents use, keyed lowercase without spaces. */
+const LIST_ALIASES: Record<string, string> = {
+    bulletlist: "BulletList", bulletedlist: "BulletList", bullets: "BulletList", unorderedlist: "BulletList",
+    simplelist: "SimpleList", plainlist: "SimpleList",
+    numberedlist: "NumberedList", orderedlist: "NumberedList", steps: "NumberedList",
+};
+const toLine = toText;
+const toStep = (v: unknown): Obj => {
+    if (v && typeof v === "object" && typeof (v as Obj).title === "string") return v as Obj;
+    if (v && typeof v === "object") {
+        const line = toLine(v);
+        const [title, ...more] = line.split(" — ");
+        return more.length ? { title, description: more.join(" — ") } : { title };
+    }
+    return { title: String(v ?? "") };
+};
+
 /**
  * Fixes the shapes agents commonly send that the catalog cannot draw:
  * - props wrapped in "props" ({id, component, props:{…}}) are flattened;
@@ -195,9 +248,13 @@ export function normalizeComponents(input: Obj[]): Obj[] {
                 const name = String(t.label ?? t.heading ?? t.title ?? t.name ?? (isTabs ? `Tab ${i + 1}` : `Section ${i + 1}`));
                 const entry: Obj = isTabs ? { label: name } : { heading: name };
                 const text = [t.body, t.content, t.description, t.text].find((v) => typeof v === "string");
-                if (typeof text === "string") entry.body = text;
                 const rows = [t.rows, t.pairs].find(Array.isArray);
                 if (rows) entry.rows = rows;
+                if (typeof text === "string") {
+                    const parsed = rows ? null : bodyToRows(text);
+                    if (parsed) entry.rows = parsed;
+                    else entry.body = text;
+                }
                 if (!isTabs) {
                     if (t.tag && typeof t.tag === "object") entry.tag = t.tag;
                     if (typeof t.defaultOpen === "boolean") entry.defaultOpen = t.defaultOpen;
@@ -222,6 +279,46 @@ export function normalizeComponents(input: Obj[]): Obj[] {
             const { tabs: _t, items: _i, sections: _s, panels: _p, ...rest } = c;
             void _t; void _i; void _s; void _p;
             out.push({ ...rest, [key]: entries });
+            return;
+        }
+        if (typeof c.component === "string" && LIST_ALIASES[c.component.replace(/[\s_-]/g, "").toLowerCase()]) {
+            c.component = LIST_ALIASES[c.component.replace(/[\s_-]/g, "").toLowerCase()];
+        }
+        if (c.component === "SimpleList" || c.component === "BulletList" || c.component === "NumberedList") {
+            const list = [c.items, c.bullets, c.points, c.entries, c.list, c.rows, c.data].find(Array.isArray) ?? [];
+            const { bullets: _b, points: _p, entries: _e, list: _l, rows: _r, data: _d, ...rest } = c;
+            void _b; void _p; void _e; void _l; void _r; void _d;
+            out.push({ ...rest, items: c.component === "NumberedList" ? list.map(toStep) : list.map(toLine).filter(Boolean) });
+            return;
+        }
+        if (c.component === "DataTable" || c.component === "SearchTable") {
+            const cols = (Array.isArray(c.columns) ? c.columns : Array.isArray(c.headers) ? c.headers : []).map((h) =>
+                h && typeof h === "object" ? String((h as Obj).label ?? (h as Obj).title ?? (h as Obj).header ?? (h as Obj).key ?? "") : String(h));
+            const rawRows = [c.rows, c.data, c.items].find(Array.isArray) ?? [];
+            const firstObj = rawRows.find((r) => r && typeof r === "object" && !Array.isArray(r) && !Array.isArray((r as Obj).cells)) as Obj | undefined;
+            const columns = cols.length ? cols : firstObj ? Object.keys(firstObj).filter((k) => k !== "tag") : [];
+            const keyFor = (r: Obj, col: string) => Object.keys(r).find((k) => k.replace(/[\s_]/g, "").toLowerCase() === col.replace(/[\s_]/g, "").toLowerCase());
+            const rows = rawRows.map((r) => {
+                if (Array.isArray(r)) return { cells: r.map(toText) };
+                const o = asObj(r);
+                if (Array.isArray(o.cells)) return o;
+                const cells = columns.map((col) => { const k = keyFor(o, col); return k ? toText(o[k]) : ""; });
+                return o.tag ? { cells, tag: o.tag } : { cells };
+            });
+            const { headers: _h, data: _d, items: _i, ...rest } = c;
+            void _h; void _d; void _i;
+            out.push({ ...rest, columns, rows });
+            return;
+        }
+        if (c.component === "Timeline") {
+            const list = [c.items, c.events, c.entries, c.visits].find(Array.isArray) ?? [];
+            const { events: _e, entries: _n, visits: _v, ...rest } = c;
+            void _e; void _n; void _v;
+            out.push({ ...rest, items: list.map(asObj).map((it) => ({
+                ...it,
+                date: it.date ?? it.visitDate ?? it.time ?? it.when ?? "",
+                title: it.title ?? it.event ?? it.reason ?? it.label ?? it.name ?? it.type ?? "",
+            })) });
             return;
         }
         if (c.component === "Card" || c.component === "KeyValue") {
@@ -265,7 +362,11 @@ export function readA2UIEnvelope(content: unknown): A2UIEnvelope | null {
     if (!components?.length) return null;
     surfaceId ||= "s1";
 
-    components = normalizeComponents(components);
+    components = normalizeComponents(components).map(coerceComponent);
+    for (const c of components) {
+        const problem = KNOWN.has(String(c.component)) ? validateComponent(c) : null;
+        if (problem) console.warn("[A2UI] Component may not render:", c.component, c.id, problem);
+    }
 
     // Every component must be one of ours, and a root must exist.
     const ids = new Set<string>();
