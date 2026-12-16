@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePager } from "./pager";
 
 export type Tag = { label: string; variant?: string };
 
@@ -44,6 +45,7 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
             return cmp * sort.dir;
         });
     }, [rows, sort, q, searchable]);
+    const pg = usePager(sorted, `${q}|${sort?.col}|${sort?.dir}`);
     const onSort = (col: number) =>
         setSort((s) => (s?.col === col ? (s.dir === 1 ? { col, dir: -1 } : null) : { col, dir: 1 }));
 
@@ -85,9 +87,9 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
                         {sorted.length === 0 ? (
                             <tr><td className="la-empty" colSpan={columns.length + (showIndex ? 1 : 0)}>{q ? "No matching rows." : "No data available."}</td></tr>
                         ) : (
-                            sorted.map((r, k) => (
+                            pg.items.map((r, k) => (
                                 <tr key={r.i}>
-                                    {showIndex ? <td className="la-idx">{k + 1}</td> : null}
+                                    {showIndex ? <td className="la-idx">{pg.start + k + 1}</td> : null}
                                     {columns.map((_, c) => (
                                         <td key={c} className={isNumeric(r.cells[c] ?? "") ? "la-num-cell" : ""}>{renderCell(r, c)}</td>
                                     ))}
@@ -97,6 +99,7 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
                     </tbody>
                 </table>
             </div>
+            {pg.pager}
         </div>
     );
 }
@@ -113,11 +116,13 @@ export function DataList({ title, items }: {
     items: Array<{ title: string; subtitle?: string; details?: string; tag?: Tag }>;
 }) {
     const [open, setOpen] = useState<number | null>(null);
+    const pg = usePager(items);
     return (
         <div className="la-card la-flush">
             {title ? <div className="la-title la-pad">{title}</div> : null}
             <div className="la-dl">
-                {items.map((it, i) => {
+                {pg.items.map((it, k) => {
+                    const i = pg.start + k;
                     const expandable = Boolean(it.details);
                     const isOpen = open === i;
                     return (
@@ -139,6 +144,7 @@ export function DataList({ title, items }: {
                     );
                 })}
             </div>
+            {pg.pager}
         </div>
     );
 }
@@ -190,6 +196,7 @@ export function RecordList({ title, items }: {
     title?: string;
     items: Array<{ title: string; subtitle?: string; meta?: string; tag?: Tag }>;
 }) {
+    const pg = usePager(items);
     return (
         <div className="la-card">
             {title ? <div className="la-title">{title}</div> : null}
@@ -197,8 +204,8 @@ export function RecordList({ title, items }: {
                 {items.length === 0 ? (
                     <li className="la-empty">No data available.</li>
                 ) : (
-                    items.map((it, i) => (
-                        <li key={i}>
+                    pg.items.map((it, i) => (
+                        <li key={pg.start + i}>
                             <span className="la-grow">
                                 <span className="la-strong la-block">{it.title}</span>
                                 {it.subtitle ? <span className="la-sub la-block">{it.subtitle}</span> : null}
@@ -209,6 +216,7 @@ export function RecordList({ title, items }: {
                     ))
                 )}
             </ul>
+            {pg.pager}
         </div>
     );
 }

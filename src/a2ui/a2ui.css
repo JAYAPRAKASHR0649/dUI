@@ -366,3 +366,19 @@
 .la-card .la-table th { background: var(--la-accent) !important; text-align: center !important; }
 .la-card .la-table th button { justify-content: center; text-align: center; }
 .la-card .la-table td { text-align: center !important; }
+
+/* Pagination (lists/tables over 10 records) */
+.la-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 2px 0; }
+.la-card.la-flush > .la-pager { padding: 4px 14px 12px; }
+.la-pager-btns { display: flex; align-items: center; gap: 4px; }
+.la-pg {
+    min-width: 28px; height: 28px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--la-border);
+    background: #fff; color: var(--la-ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.la-pg:hover:not(:disabled) { background: var(--la-rose); border-color: var(--la-rose-2); color: var(--la-accent); }
+.la-pg:disabled { opacity: .4; cursor: default; }
+.la-pg:focus-visible { outline: 2px solid var(--la-accent); outline-offset: 1px; }
+.la-pg-on, .la-pg-on:hover:not(:disabled) { background: var(--la-accent); border-color: var(--la-accent); color: #fff; }
+.la-pg-gap { color: var(--la-muted); padding: 0 2px; }
+.la-slist { max-height: none; }

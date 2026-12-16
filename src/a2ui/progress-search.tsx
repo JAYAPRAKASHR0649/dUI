@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePager } from "./pager";
 import { TagPill, type Tag } from "./lists";
 
 const num = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -44,6 +45,7 @@ export function SearchList({ title, placeholder, items }: {
             [it.title, it.subtitle, it.tag?.label].some((t) => (t ?? "").toLowerCase().includes(needle))
         );
     }, [items, q]);
+    const pg = usePager(shown, q);
     return (
         <div className="la-card">
             {title ? <div className="la-title">{title}</div> : null}
@@ -59,8 +61,8 @@ export function SearchList({ title, placeholder, items }: {
                 {shown.length === 0 ? (
                     <li className="la-empty">No matching items.</li>
                 ) : (
-                    shown.map((it, i) => (
-                        <li key={i}>
+                    pg.items.map((it, i) => (
+                        <li key={pg.start + i}>
                             <span className="la-grow">
                                 <span className="la-strong la-block">{it.title}</span>
                                 {it.subtitle ? <span className="la-sub la-block">{it.subtitle}</span> : null}
@@ -70,6 +72,7 @@ export function SearchList({ title, placeholder, items }: {
                     ))
                 )}
             </ul>
+            {pg.pager}
         </div>
     );
 }
