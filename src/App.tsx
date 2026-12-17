@@ -859,7 +859,7 @@ function LuveloChat({
             )}
             <div
                 className={`luvelo-panel ${isEmbedded || isOpen ? "luvelo-open" : "luvelo-closed"}${isExpanded ? " luvelo-expanded" : ""}`}
-                aria-hidden={!isEmbedded && !isOpen}
+                inert={!isEmbedded && !isOpen}
             >
                 {!hideHeader && (
                     <header className="luvelo-header">
@@ -895,7 +895,7 @@ function LuveloChat({
                             </button>
                         )}
                         {!isEmbedded && (
-                            <button type="button" className="luvelo-collapse" onClick={() => { setIsOpen(false); setIsExpanded(false); }} aria-label="Minimize chatbot">
+                            <button type="button" className="luvelo-collapse" onClick={() => { setIsOpen(false); setIsExpanded(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".luvelo-launcher")?.focus()); }} aria-label="Minimize chatbot">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="m6 9 6 6 6-6" />
                                 </svg>
