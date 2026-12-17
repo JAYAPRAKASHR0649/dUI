@@ -15,8 +15,8 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone }: {
     const [open, setOpen] = useState(true);
     const main = reasoning?.text ?? "";
     const why = reasoning?.justification ?? "";
-    // Typed as one stream: reasoning first, then justification.
-    const full = main + why;
+    // Reasoning and justification shown as one combined paragraph.
+    const full = why ? `${main.trim()} ${why.trim()}`.trim() : main;
     const instant = !animate || reduceMotion();
     const [shown, setShown] = useState(instant ? full.length : 0);
     const done = useRef(false);
@@ -25,8 +25,8 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone }: {
 
     useEffect(() => {
         if (instant || shown >= full.length) return;
-        const step = Math.max(1, Math.ceil(full.length / 160));
-        const t = setTimeout(() => setShown((n) => n + step), 16);
+        const step = Math.max(2, Math.ceil(full.length / 50));
+        const t = setTimeout(() => setShown((n) => n + step), 10);
         return () => clearTimeout(t);
     }, [instant, shown, full.length]);
 
@@ -54,18 +54,9 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone }: {
                     {thinking && !full ? (
                         <div className="la-reason-wait"><span className="la-sk la-sk-thin" /><span className="la-sk la-sk-thin" /></div>
                     ) : (
-                        <>
-                            <div className="la-reason-part">
-                                <span className="la-reason-tag">Reasoning</span>
-                                <p>{main.slice(0, visible)}{busy && visible <= main.length ? <span className="la-caret" aria-hidden="true" /> : null}</p>
-                            </div>
-                            {why && visible > main.length ? (
-                                <div className="la-reason-part">
-                                    <span className="la-reason-tag">Justification</span>
-                                    <p>{why.slice(0, visible - main.length)}{busy ? <span className="la-caret" aria-hidden="true" /> : null}</p>
-                                </div>
-                            ) : null}
-                        </>
+                        <div className="la-reason-part">
+                            <p>{full.slice(0, visible)}{busy ? <span className="la-caret" aria-hidden="true" /> : null}</p>
+                        </div>
                     )}
                 </div>
             ) : null}

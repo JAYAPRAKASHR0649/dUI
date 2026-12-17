@@ -411,13 +411,13 @@
 .la-reason-head:focus-visible { outline: 2px solid #BE1230; outline-offset: -2px; border-radius: 14px; }
 
 /* Reasoning: primary colour pattern (#BE1230) */
-.la-reason { border: 1px solid #F6B8C3; border-left: 4px solid #BE1230; background: linear-gradient(135deg, #FFF5F7 0%, #FDEBEE 100%); }
-.la-reason-head { background: linear-gradient(90deg, rgba(190, 18, 48, .08), rgba(190, 18, 48, 0)); }
+.la-reason { border: 1px solid #FAD9DF; border-left: 4px solid #E3667B; background: linear-gradient(135deg, #FFFBFC 0%, #FEF4F6 100%); }
+.la-reason-head { background: linear-gradient(90deg, rgba(190, 18, 48, .04), rgba(190, 18, 48, 0)); }
 .la-reason-pill { background: linear-gradient(135deg, #D7193B 0%, #BE1230 55%, #9C0E27 100%); border-color: #BE1230; color: #fff; }
 .la-reason-label { color: #BE1230; }
 .la-reason .la-chev { color: #BE1230; }
-.la-reason-body { padding-top: 6px; color: #5E0918; }
-.la-reason-title { color: #8E0E24; }
+.la-reason-body { padding-top: 6px; color: #7A3A46; }
+.la-reason-title { color: #A8374B; }
 
 /* Reasoning: live state (thinking dots, typing caret) */
 .la-reason { animation: la-reason-in .25s ease; }
