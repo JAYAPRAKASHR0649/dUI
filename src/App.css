@@ -612,3 +612,19 @@
 .luvelo-widget .la-fallback {
     font-weight: 600 !important;
 }
+
+/* Brand logo tile in the header */
+.luvelo-widget .luvelo-avatar.luvelo-logo,
+.luvelo-widget.luvelo-embedded .luvelo-avatar.luvelo-logo {
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* Launcher balloon: dark circle with the brand mark */
+.luvelo-widget .luvelo-launcher,
+.luvelo-widget .luvelo-launcher:hover {
+    background: #1F1F1F;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.luvelo-widget .luvelo-launcher:hover { background: #2A2A2A; }
+.luvelo-widget .luvelo-launcher:focus-visible { outline: 3px solid #1E9BEA; outline-offset: 3px; }

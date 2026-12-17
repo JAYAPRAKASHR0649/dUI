@@ -464,7 +464,7 @@ export function readA2UIEnvelope(content: unknown): A2UIEnvelope | null {
 }
 
 /** text = what the agent understood and did; justification = why this answer / view fits. */
-export type Reasoning = { title?: string; text: string; justification?: string };
+export type Reasoning = { title?: string; text: string; justification?: string; steps?: string[] };
 
 /**
  * Reads the agent's reasoning from the start of a reply, also while the reply
@@ -514,7 +514,7 @@ export function splitReasoning(content: string): { reasoning?: Reasoning; rest: 
         const title = field(after, "title");
         const main = field(after, "text") ?? field(after, "summary");
         const just = field(after, "justification");
-        return { reasoning: build(title?.value, main?.value ?? "", just?.value), rest: text, complete: Boolean(main?.closed && (!just || just.closed)) };
+        return { reasoning: build(title?.value, main?.value ?? "", just?.value, stepsField(after)), rest: text, complete: Boolean(main?.closed && (!just || just.closed)) };
     }
     return { rest: text, complete: true };
 }
@@ -540,12 +540,33 @@ function readJsonString(src: string): { value: string; closed: boolean } {
     try { return { value: JSON.parse(`"${safe}"`) as string, closed: false }; } catch { return { value: safe, closed: false }; }
 }
 
-function build(title: string | undefined, text: string, justification?: string): Reasoning | undefined {
+/** Splits "1. step" lines (the agent's own thinking steps) from the prose. */
+function takeSteps(text: string): { steps: string[]; rest: string } {
+    const steps: string[] = [], rest: string[] = [];
+    for (const line of String(text ?? "").split(/\r?\n/)) {
+        const m = /^\s*(?:\d+[.)]|[-*\u2022])\s+(.+)$/.exec(line);
+        if (m) steps.push(m[1]); else rest.push(line);
+    }
+    return { steps, rest: rest.join(" ") };
+}
+
+function build(title: string | undefined, text: string, justification?: string, extraSteps?: string[]): Reasoning | undefined {
+    const split = takeSteps(text ?? "");
+    const steps = [...(extraSteps ?? []), ...split.steps].map((x) => sanitizeReasoning(x)).filter(Boolean).slice(0, 6);
+    text = split.rest;
     const t = sanitizeReasoning(text ?? "");
     const h = title ? sanitizeReasoning(title) : "";
     const j = justification ? sanitizeReasoning(justification) : "";
-    if (!t && !h) return undefined;
+    if (!t && !h && !steps.length) return undefined;
     const r: Reasoning = h ? { title: h, text: t } : { text: t };
     if (j) r.justification = j;
+    if (steps.length) r.steps = steps;
     return r;
+}
+
+/** Reads a closed "steps": ["…", …] array from partial envelope JSON. */
+function stepsField(src: string): string[] | undefined {
+    const m = /"steps"\s*:\s*(\[[^\]]*\])/.exec(src);
+    if (!m) return undefined;
+    try { const v = JSON.parse(m[1]); return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; }
 }

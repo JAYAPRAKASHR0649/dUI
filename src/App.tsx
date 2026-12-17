@@ -34,6 +34,7 @@ import A2UISkeleton from "./a2ui/A2UISkeleton";
 import A2UIMessage, { readA2UIEnvelope, type A2UIEnvelope } from "./a2ui/A2UIMessage";
 import { looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
 import { ReasoningPanel, splitReasoning, type Reasoning } from "./a2ui/reasoning";
+import { liveSteps } from "./a2ui/liveSteps";
 import ClinicalContext from "./ClinicalContext";
 import { useClinicalContext } from "./useClinicalContext";
 import PatientContextCard from "./components/PatientContextCard";
@@ -119,6 +120,28 @@ function formatFinalResult(value: unknown): string {
     return "```json\n" + JSON.stringify(parsed, null, 2) + "\n```";
 }
 // Render from display copies only. Agent history is never modified.
+/** Luvelo brand mark: two crossed capsules with four corner dots. */
+function LuveloLogo({ size = 30 }: { size?: number }) {
+    return (
+                            <svg width={size} height={size} viewBox="0 0 100 100" fill="none" strokeWidth="6" strokeLinecap="round">
+                                {/* "\\" capsule: red top-left half, yellow bottom-right half */}
+                                <g transform="rotate(45 50 50)">
+                                    <path d="M50 30 H35 a20 20 0 0 0 0 40 H50" stroke="#EF3B36" />
+                                    <path d="M50 30 H65 a20 20 0 0 1 0 40 H50" stroke="#F5C531" />
+                                </g>
+                                {/* "/" capsule: dark blue top-right half, light blue bottom-left half */}
+                                <g transform="rotate(-45 50 50)">
+                                    <path d="M50 30 H35 a20 20 0 0 0 0 40 H50" stroke="#1E9BEA" />
+                                    <path d="M50 30 H65 a20 20 0 0 1 0 40 H50" stroke="#0A5EA8" />
+                                </g>
+                                <circle cx="14" cy="14" r="9" fill="#EF3B36" />
+                                <circle cx="86" cy="14" r="9" fill="#0A5EA8" />
+                                <circle cx="14" cy="86" r="9" fill="#1E9BEA" />
+                                <circle cx="86" cy="86" r="9" fill="#F5C531" />
+                            </svg>
+    );
+}
+
 /**
  * Reasoning for a reply that arrived without any: a short, plain explanation
  * based on the kind of reply, so every answer is preceded by reasoning.
@@ -611,7 +634,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
                         ) : row.kind === "answers" ? (
                             <FollowUpAnswersBubble content={row.content} />
                         ) : row.kind === "reasoning" ? (
-                            <ReasoningPanel reasoning={row.reasoning} thinking={row.thinking} live={row.live} animate={row.animate}
+                            <ReasoningPanel reasoning={row.reasoning} thinking={row.thinking} live={row.live} animate={row.animate} messageId={row.id}
                                 onDone={row.id ? () => markTyped(row.id) : undefined} />
                         ) : row.kind === "a2ui" ? (
                             <A2UIMessage envelope={row.envelope} />
@@ -688,6 +711,25 @@ function LuveloChat({
     const submittingRef = useRef(false);
     const { agent } = useAgent({ agentId });
     const { copilotkit } = useCopilotKit();
+    // Live thinking steps for the Reasoning panel, from the agent's run events.
+    useEffect(() => {
+        const sub = agent.subscribe({
+            onRunInitialized: ({ messages }) => {
+                const last = [...messages].reverse().find((m) => m.role === "user");
+                const content = last?.content;
+                const text = typeof content === "string" ? content
+                    : Array.isArray(content) ? content.map((p) => (p.type === "text" ? p.text : "")).join(" ") : "";
+                const hasFile = Array.isArray(content) && content.some((p) => p.type !== "text");
+                liveSteps.start(text, hasFile);
+            },
+            onToolCallStartEvent: ({ event }) => { liveSteps.tool(event.toolCallName); },
+            onStepStartedEvent: ({ event }) => { liveSteps.tool(event.stepName); },
+            onTextMessageStartEvent: ({ event }) => { liveSteps.replyStarted(event.messageId); },
+            onRunFinalized: () => { liveSteps.finish(); },
+            onRunFailed: () => { liveSteps.finish(); },
+        });
+        return () => sub.unsubscribe();
+    }, [agent]);
     const submitClinical = useCallback(async (content: string) => {
         if (processingRef.current || submittingRef.current || agent.isRunning) {
             throw new Error("Another request is in progress.");
@@ -853,8 +895,8 @@ function LuveloChat({
     return (
         <div className={widgetClassName}>
             {!isEmbedded && !isOpen && (
-                <button type="button" className="luvelo-launcher" onClick={() => setIsOpen(true)} aria-label="Open Luvelo AI">
-                    L
+                <button type="button" className="luvelo-launcher" onClick={() => setIsOpen(true)} aria-label="Open Luvelo Genie">
+                    <LuveloLogo size={38} />
                 </button>
             )}
             <div
@@ -863,16 +905,11 @@ function LuveloChat({
             >
                 {!hideHeader && (
                     <header className="luvelo-header">
-                        <div className="luvelo-avatar">
-                            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M6 3v2M10 3v2" />
-                                <path d="M4 5h8v4a4 4 0 0 1-8 0V5Z" />
-                                <path d="M8 13v3a5 5 0 0 0 10 0v-3" />
-                                <circle cx="18" cy="10" r="3" />
-                            </svg>
+                        <div className="luvelo-avatar luvelo-logo" aria-hidden="true">
+                            <LuveloLogo size={30} />
                         </div>
                         <div className="luvelo-brand">
-                            <div className="luvelo-title">Luvelo AI</div>
+                            <div className="luvelo-title">Luvelo Genie</div>
                             <div className="luvelo-subtitle">
                                 <span className="luvelo-status" aria-hidden="true" />
                                 Clinical Assistant
