@@ -570,3 +570,57 @@ function stepsField(src: string): string[] | undefined {
     if (!m) return undefined;
     try { const v = JSON.parse(m[1]); return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; }
 }
+
+/** "heart_attack" / "HeartAttack" / "heartAttack" -> "Heart Attack". */
+function prettyKey(key: string): string {
+    return key.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function cellText(v: unknown): string {
+    if (v == null) return "";
+    if (Array.isArray(v)) return v.map(cellText).filter(Boolean).join(", ");
+    if (typeof v === "object") return Object.entries(v as Obj).map(([k, x]) => `${prettyKey(k)}: ${cellText(x)}`).join("; ");
+    return String(v);
+}
+
+/**
+ * Safety net for replies that are plain data (a JSON object or a list of
+ * records) instead of an A2UI envelope: turns them into a KeyValue or a
+ * DataTable so raw JSON is never shown. Returns null for anything else.
+ */
+export function dataToEnvelope(content: string, title?: string): A2UIEnvelope | null {
+    const text = stripFence(String(content ?? "").replace(/^\s*API\s*Name\s*:.*$/gim, "").trim());
+    if (!/^[[{]/.test(text) || text.length > 200_000) return null;
+    // A broken envelope is handled by the envelope fallback, not shown as data.
+    if (/"(?:a2ui_operations|text_fallback|api_name|updateComponents)"/.test(text)) return null;
+    let data: unknown;
+    try { data = JSON.parse(text); } catch { try { data = JSON.parse(repairJson(text)); } catch { return null; } }
+
+    // { "Visits": [ {...}, ... ] } -> table titled "Visits"
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+        const entries = Object.entries(data as Obj);
+        if (entries.length === 1 && Array.isArray(entries[0][1])) { title = title ?? prettyKey(entries[0][0]); data = entries[0][1]; }
+    }
+
+    let component: Obj | null = null;
+    if (Array.isArray(data)) {
+        const rows = data.filter((r) => r && typeof r === "object" && !Array.isArray(r)) as Obj[];
+        if (rows.length && rows.length === data.length) {
+            const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 8);
+            component = { id: "root", component: "DataTable", title, columns: keys.map(prettyKey),
+                rows: rows.map((r) => ({ cells: keys.map((k) => cellText(r[k])) })) };
+        } else if (data.length && data.every((x) => x == null || typeof x !== "object")) {
+            component = { id: "root", component: "BulletList", title, items: data.map(cellText) };
+        }
+    } else if (data && typeof data === "object") {
+        const pairs = Object.entries(data as Obj).map(([k, v]) => ({ label: prettyKey(k), value: cellText(v) || "-" }));
+        if (pairs.length) component = { id: "root", component: "KeyValue", title, pairs };
+    }
+    if (!component) return null;
+    if (!component.title) delete component.title;
+    return readA2UIEnvelope(JSON.stringify({ api_name: "", text_fallback: "", a2ui_operations: [
+        { version: "v0.9", createSurface: { surfaceId: "data", catalogId: LUVELO_A2UI_CATALOG_ID } },
+        { version: "v0.9", updateComponents: { surfaceId: "data", components: [component] } },
+    ] }));
+}

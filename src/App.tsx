@@ -32,7 +32,7 @@ import {
 import { luveloA2uiCatalog } from "./a2ui/catalog";
 import A2UISkeleton from "./a2ui/A2UISkeleton";
 import A2UIMessage, { readA2UIEnvelope, type A2UIEnvelope } from "./a2ui/A2UIMessage";
-import { looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
+import { dataToEnvelope, looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
 import { ReasoningPanel, splitReasoning, type Reasoning } from "./a2ui/reasoning";
 import { liveSteps } from "./a2ui/liveSteps";
 import ClinicalContext from "./ClinicalContext";
@@ -543,6 +543,19 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
             flush();
             rows.push({ kind: "a2ui", key: message.id, envelope });
             return;
+        }
+        // Plain data (a JSON object or list) instead of an envelope: show it as a
+        // key-value list or table rather than raw JSON. Clinical replies keep
+        // their own renderers.
+        if (!isLocalReply) {
+            const kind = getDisplayResponse(body);
+            const special = kind.isDiagnosis || ["medicalquestion", "followupquestions", "hypothesis", "attachment"].includes(String(kind.apiName ?? "").toLowerCase());
+            const dataView = special ? null : dataToEnvelope(body);
+            if (dataView) {
+                flush();
+                rows.push({ kind: "a2ui", key: message.id, envelope: dataView });
+                return;
+            }
         }
         // A broken or unsupported A2UI reply: show its plain-text fallback, never raw JSON.
         // While the reply is still streaming, show a skeleton instead of partial JSON.
