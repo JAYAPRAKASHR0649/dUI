@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { createCatalog } from "@copilotkit/a2ui-renderer";
 import { LUVELO_A2UI_CATALOG_ID, luveloA2uiDefinitions } from "./definitions";
-import { BarChart, LineChart, RadialChart, type Point, type Slice } from "./charts";
+import { Checklist, IconChip, IconTiles, StatCards, TrendCards, type StatItem, type TrendItem, type CheckItem, type Tile } from "./tiles";
+import { BarChart, BreakdownBars, RadarChart, type RadarSeries, Heatmap, type BreakdownView, LineChart, RadialChart, type Point, type Slice } from "./charts";
 import { DataList, DataTable, NumberedList, PlainList, RecordList } from "./lists";
 import { Alert } from "./feedback";
 import { Avatar } from "./avatar";
@@ -105,7 +106,7 @@ function TabsView({ title, tabs, renderChild }: { title?: string; tabs: TabItem[
     );
 }
 
-/** Luvelo A2UI catalog: Card, Accordion, ProgressCircle, Timeline, Pie/Donut/Bar/Line/Area charts, Tabs, Alert, KeyValue, ProgressBar, SearchList, DataTable, SearchTable, List, Data/Simple/Bullet/Numbered lists (+ Column for layout). */
+/** Luvelo A2UI catalog: Card, Accordion, ProgressCircle, Timeline, Pie/Donut/Bar/Line/Area charts, Heatmap, BreakdownBars, IconTiles, RadarChart, Checklist, StatCards, TrendCards, Tabs, Alert, KeyValue, ProgressBar, SearchList, DataTable, SearchTable, List, Data/Simple/Bullet/Numbered lists (+ Column for layout). */
 export const luveloA2uiCatalog = createCatalog(
     luveloA2uiDefinitions,
     {
@@ -120,7 +121,8 @@ export const luveloA2uiCatalog = createCatalog(
         Card: ({ props }) => (
             <div className="la-card">
                 <div className="la-head">
-                    {props.avatar ? <Avatar src={String(props.avatar)} name={String(props.title ?? "")} /> : null}
+                    {props.avatar ? <Avatar src={String(props.avatar)} name={String(props.title ?? "")} />
+                        : <IconChip icon={props.icon} text={`${props.title ?? ""} ${props.subtitle ?? ""}`} size={38} />}
                     <div className="la-grow">
                         <div className="la-title">{props.title}</div>
                         {props.subtitle ? <div className="la-sub">{props.subtitle}</div> : null}
@@ -154,8 +156,9 @@ export const luveloA2uiCatalog = createCatalog(
             <div className="la-card">
                 {props.title ? <div className="la-title">{props.title}</div> : null}
                 <ol className="la-tl">
-                    {arr<{ date: string; title: string; description?: string; tag?: Tag }>(props.items).map((it, i) => (
-                        <li key={i}>
+                    {arr<{ date: string; title: string; description?: string; tag?: Tag; icon?: string }>(props.items).map((it, i) => (
+                        <li key={i} className="la-tl-li">
+                            <IconChip icon={it.icon} text={`${it.title} ${it.description ?? ""}`} size={22} className="la-tl-ichip" />
                             <span className="la-tl-dot" />
                             <div className="la-tl-top">
                                 <span className="la-tl-date">{it.date}</span>
@@ -174,6 +177,20 @@ export const luveloA2uiCatalog = createCatalog(
         ),
         BarChart: ({ props }) => <BarChart title={props.title} unit={props.unit} data={arr<Slice>(props.data)} />,
         ColumnChart: ({ props }) => <BarChart title={props.title} unit={props.unit} data={arr<Slice>(props.data)} />,
+        RadarChart: ({ props }) => (
+            <RadarChart title={props.title} unit={props.unit} axes={arr<string>(props.axes)} series={arr<RadarSeries>(props.series)} max={props.max} />
+        ),
+        Checklist: ({ props }) => <Checklist title={props.title} items={arr<CheckItem>(props.items)} />,
+        TrendCards: ({ props }) => <TrendCards title={props.title} items={arr<TrendItem>(props.items)} />,
+        StatCards: ({ props }) => <StatCards title={props.title} items={arr<StatItem>(props.items)} />,
+        IconTiles: ({ props }) => <IconTiles title={props.title} items={arr<Tile>(props.items)} />,
+        BreakdownBars: ({ props }) => (
+            <BreakdownBars title={props.title} prefix={props.prefix} unit={props.unit} views={arr<BreakdownView>(props.views)} />
+        ),
+        Heatmap: ({ props }) => (
+            <Heatmap title={props.title} unit={props.unit} rows={arr<string>(props.rows)}
+                columns={arr<string>(props.columns)} values={arr<number[]>(props.values)} />
+        ),
         LineChart: ({ props }) => <LineChart title={props.title} unit={props.unit} data={arr<Point>(props.data)} />,
         AreaChart: ({ props }) => <LineChart title={props.title} unit={props.unit} data={arr<Point>(props.data)} area />,
         DataTable: ({ props }) => (
@@ -201,9 +218,9 @@ export const luveloA2uiCatalog = createCatalog(
             <div className="la-card">
                 {props.title ? <div className="la-title">{props.title}</div> : null}
                 <dl className="la-kvl">
-                    {arr<{ label: string; value?: string; tag?: Tag }>(props.pairs).map((p, i) => (
+                    {arr<{ label: string; value?: string; tag?: Tag; icon?: string }>(props.pairs).map((p, i) => (
                         <div key={i} className="la-kvl-row">
-                            <dt>{p.label}</dt>
+                            <dt><IconChip icon={p.icon} text={p.label} size={22} className="la-kv-ichip" />{p.label}</dt>
                             <span className="la-kvl-sep" aria-hidden="true">:</span>
                             <dd>{p.tag?.label ? <TagPill tag={p.tag} /> : (p.value ?? "")}</dd>
                         </div>

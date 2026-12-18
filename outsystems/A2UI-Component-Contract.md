@@ -76,6 +76,14 @@ Components and props (? = optional). tag = {label, variant?}
 18. BarChart: title?, unit?, data [{label, value (number >= 0), color?}] (1-12 bars)
 19. LineChart: title?, unit?, data [{label, value (number)}] (2-24 points)
 20. AreaChart: title?, unit?, data [{label, value (number)}] (2-24 points)
+21. Heatmap: title?, unit?, rows [string] (row labels, top to bottom), columns [string] (column labels), values [[number]] (one array per row, one number per column). Use for activity/intensity grids such as weekday x hour.
+22. BreakdownBars: title?, prefix? (e.g. $), unit?, views [{label (dropdown name, e.g. Monthly), rows [{label (e.g. April), segments [{label, value (number), color?}]}]}]. Each row shows its total and a segmented bar; hovering a segment shows its label, value and share. Use for totals split into parts (income by source per month).
+23. IconTiles: title?, items [{title, subtitle?, icon? (bed|activity|heart|pill|calendar|clock|stethoscope|droplet|food|walk|thermometer|syringe|flask|weight|moon|sun|user|phone|bell|file|hospital|check), color? (hex)}]. Small cards with a colored icon square; use for routines, schedule items and reminders. Pick the icon that matches each item; if omitted it is chosen from the title.
+24. RadarChart: title?, unit?, axes [string] (3-10), series [{name, values [number] (one per axis, same order), color?}] (1-5), max? (outer ring). Use to compare several categories across groups or years; hovering a point shows "Series - Axis : value".
+25. Checklist: title?, items [{label, checked (true/false), note?, icon? (same names as IconTiles; chosen from the label if omitted), color?}]. Read-only ticked/unticked boxes that show data (completed tasks, documents received, symptoms present); the user cannot change them.
+26. StatCards: title?, items [{value (text, e.g. "1165 +"), label, icon?, color? (hex background)}]. Solid colored cards with a big counting-up number, a label and a large icon; use for headline counts/KPIs.
+27. TrendCards: title?, items [{label, value (text), change? (e.g. "+12.5%"), period? (e.g. "vs May 5 - May 11"), data [number] (line points, oldest first), icon?, status? (good|warning|bad), goodWhen? (up|down)}]. One card or a group; the line, icon and badge are green (good), yellow (steady, under 2% change) or red (bad). Use goodWhen "down" when a rise is bad (errors, security events, readmissions).
+ICONS: Card, Timeline items, DataList items, KeyValue pairs, Checklist items and IconTiles items accept icon? (bed, activity, heart, pill, calendar, clock, stethoscope, droplet, food, walk, thermometer, syringe, flask, weight, moon, sun, user, phone, bell, file, hospital, check, mail, location, money, shield, id, alert, box). Omit it and the icon is picked from the text.
 21. ColumnChart: title?, unit?, data [{label, value (number >= 0), color?}] (1-12 columns) - vertical columns; use when the user asks for a "column chart"
 
 Value formats (follow exactly, for every component):

@@ -1,3 +1,4 @@
+import { IconChip } from "./tiles";
 import { useMemo, useState } from "react";
 import { usePager } from "./pager";
 
@@ -104,16 +105,9 @@ export function DataTable({ title, columns, rows, showIndex, searchable, placeho
     );
 }
 
-const BoxIcon = () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-        <path d="M12 2 3 7v10l9 5 9-5V7z" />
-        <path d="m3 7 9 5 9-5M12 12v10" />
-    </svg>
-);
-
 export function DataList({ title, items }: {
     title?: string;
-    items: Array<{ title: string; subtitle?: string; details?: string; tag?: Tag }>;
+    items: Array<{ title: string; subtitle?: string; details?: string; tag?: Tag; icon?: string }>;
 }) {
     const [open, setOpen] = useState<number | null>(null);
     const pg = usePager(items);
@@ -129,7 +123,7 @@ export function DataList({ title, items }: {
                         <div key={i} className="la-dl-item">
                             <button type="button" className="la-dl-row" aria-expanded={expandable ? isOpen : undefined}
                                 onClick={() => expandable && setOpen(isOpen ? null : i)}>
-                                <span className="la-dl-icon"><BoxIcon /></span>
+                                <IconChip icon={it.icon} text={`${it.title} ${it.subtitle ?? ""}`} fallback="box" size={32} />
                                 <span className="la-grow">
                                     <span className="la-strong la-block">{it.title}</span>
                                     {it.subtitle ? <span className="la-sub la-block">{it.subtitle}</span> : null}

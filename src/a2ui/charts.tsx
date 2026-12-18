@@ -111,6 +111,148 @@ export function BarChart({ title, unit, data }: { title?: string; unit?: string;
     );
 }
 
+const SEG_COLORS = ["#2F80FF", "#FF6EB4", "#FFC400", "#FF7A00", "#22C55E", "#8B5CF6", "#14B8A6", "#EF4444"];
+export type BreakdownView = { label?: string; rows?: { label?: string; segments?: Slice[] }[] };
+
+/** Totals with a segmented bar each; segments show a tooltip on hover or keyboard focus. */
+export function BreakdownBars({ title, prefix, unit, views }: { title?: string; prefix?: string; unit?: string; views: BreakdownView[] }) {
+    const [vi, setVi] = useState(0);
+    const view = views[Math.min(vi, views.length - 1)] ?? { rows: [] };
+    const money = (v: number) => `${prefix ?? ""}${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ""}`;
+    return (
+        <div className="la-card la-brk">
+            <div className="la-brk-head">
+                {title ? <div className="la-brk-title">{title}</div> : <span />}
+                {views.length > 1 ? (
+                    <select className="la-brk-select" value={vi} onChange={(e) => setVi(Number(e.target.value))} aria-label="Change view">
+                        {views.map((v, i) => <option key={i} value={i}>{v.label || `View ${i + 1}`}</option>)}
+                    </select>
+                ) : null}
+            </div>
+            {(view.rows ?? []).map((row, r) => {
+                const segs = (row.segments ?? []).map((s, i) => ({ ...s, value: clean(s.value), color: s.color || SEG_COLORS[i % SEG_COLORS.length] }));
+                const total = segs.reduce((a, s) => a + s.value, 0);
+                return (
+                    <div key={r} className="la-brk-row">
+                        <div className="la-brk-total">
+                            <div className="la-brk-amt">{money(total)}</div>
+                            {row.label ? <div className="la-brk-cap">{row.label}</div> : null}
+                        </div>
+                        <div className="la-brk-bar">
+                            {segs.filter((s) => s.value > 0).map((s, i) => (
+                                <span key={i} className="la-brk-seg" tabIndex={0} style={{ flexGrow: s.value, background: s.color, ["--i" as string]: i + r * 2 }}
+                                    aria-label={`${s.label}: ${money(s.value)}`}>
+                                    <span className="la-brk-tip" role="tooltip">
+                                        <i style={{ background: s.color }} />{s.label}<b>{money(s.value)}</b>
+                                        <em>{total ? Math.round((s.value / total) * 100) : 0}%</em>
+                                    </span>
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+const RADAR_COLORS = ["#7C6CF2", "#22B8CF", "#F59E0B", "#EF4466", "#22C55E"];
+export type RadarSeries = { name?: string; values?: number[]; color?: string };
+
+/** Radar (spider) chart: one polygon per series over shared axes; hover a point for "Series - Axis : value". */
+export function RadarChart({ title, unit, axes, series, max }: { title?: string; unit?: string; axes: string[]; series: RadarSeries[]; max?: number }) {
+    const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+    const n = Math.max(axes.length, 3);
+    const W = 360, H = 300, cx = W / 2, cy = H / 2, R = 105;
+    const vals = series.map((s) => axes.map((_, i) => clean(s.values?.[i])));
+    const dataMax = Math.max(...vals.flat(), 0);
+    const step = niceStep((typeof max === "number" && max > 0 ? max : dataMax) / 4);
+    const top = Math.max(step * 4, typeof max === "number" && max > 0 ? max : 0) || 1;
+    const pt = (i: number, v: number) => {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+        return [cx + Math.cos(a) * R * (v / top), cy + Math.sin(a) * R * (v / top)] as const;
+    };
+    const ring = (v: number) => axes.map((_, i) => pt(i, v).join(",")).join(" ");
+    const levels = [1, 2, 3, 4].map((k) => (top / 4) * k);
+    return (
+        <Frame title={title}>
+            <div className="la-chart la-radar">
+                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title || "Radar chart"} onMouseLeave={() => setTip(null)}>
+                    {levels.map((v) => <polygon key={v} points={ring(v)} className="la-radar-grid" />)}
+                    {axes.map((_, i) => { const [x, y] = pt(i, top); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} className="la-radar-grid" />; })}
+                    {[0, ...levels].map((v) => <text key={v} x={cx} y={cy - (R * v) / top + 3} className="la-radar-tick">{fmt(+v.toFixed(2))}</text>)}
+                    {axes.map((a, i) => {
+                        const [x, y] = pt(i, top * 1.16);
+                        const anchor = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
+                        return <text key={a + i} x={x} y={y + 4} textAnchor={anchor} className="la-radar-axis">{a}</text>;
+                    })}
+                    {series.map((s, si) => {
+                        const color = s.color || RADAR_COLORS[si % RADAR_COLORS.length];
+                        const pts = vals[si].map((v, i) => pt(i, v));
+                        return (
+                            <g key={si}>
+                                <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={color} fillOpacity={0.3} stroke={color} strokeWidth={2} strokeLinejoin="round" className="la-radar-shape" style={{ transformOrigin: `${cx}px ${cy}px`, ["--i" as string]: si }} />
+                                {pts.map(([x, y], i) => (
+                                    <circle key={i} cx={x} cy={y} r={9} className="la-radar-hit" tabIndex={0}
+                                        aria-label={`${s.name ?? `Series ${si + 1}`} - ${axes[i]} : ${fmt(vals[si][i], unit)}`}
+                                        onMouseEnter={() => setTip({ x, y, text: `${s.name ?? `Series ${si + 1}`} - ${axes[i]} : ${fmt(vals[si][i], unit)}` })}
+                                        onFocus={() => setTip({ x, y, text: `${s.name ?? `Series ${si + 1}`} - ${axes[i]} : ${fmt(vals[si][i], unit)}` })}
+                                        onBlur={() => setTip(null)}
+                                        style={{ ["--c" as string]: color }} />
+                                ))}
+                            </g>
+                        );
+                    })}
+                </svg>
+                {tip ? <div className="la-radar-tip" style={{ left: `${(tip.x / W) * 100}%`, top: `${(tip.y / H) * 100}%` }}>{tip.text}</div> : null}
+                {series.length > 1 ? (
+                    <div className="la-radar-legend">
+                        {series.map((s, si) => <span key={si}><i style={{ background: s.color || RADAR_COLORS[si % RADAR_COLORS.length] }} />{s.name ?? `Series ${si + 1}`}</span>)}
+                    </div>
+                ) : null}
+            </div>
+        </Frame>
+    );
+}
+
+function niceStep(raw: number) {
+    if (!(raw > 0)) return 1;
+    const p = 10 ** Math.floor(Math.log10(raw));
+    const f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+
+/** Heatmap: a grid of cells whose purple shade follows the value (low = light, high = dark). */
+export function Heatmap({ title, unit, rows, columns, values }: {
+    title?: string; unit?: string; rows: string[]; columns: string[]; values: number[][];
+}) {
+    const cell = (r: number, c: number) => clean(Array.isArray(values[r]) ? values[r][c] : 0);
+    const all = rows.flatMap((_, r) => columns.map((_, c) => cell(r, c)));
+    const max = Math.max(...all, 0), min = Math.min(...all, max);
+    const span = max - min || 1;
+    const shade = (v: number) => `color-mix(in srgb, #6D28D9 ${Math.round(12 + ((v - min) / span) * 88)}%, #F3F0FF)`;
+    return (
+        <Frame title={title}>
+            <div className="la-heat" role="img" aria-label={title || "Heatmap"}
+                style={{ gridTemplateColumns: `auto repeat(${columns.length}, minmax(14px, 1fr))` }}>
+                {rows.map((row, r) => [
+                    <span key={`l${r}`} className="la-heat-row">{row}</span>,
+                    ...columns.map((col, c) => (
+                        <span key={`${r}-${c}`} className="la-heat-cell" style={{ background: shade(cell(r, c)), ["--i" as string]: r + c }}
+                            title={`${row}, ${col}: ${fmt(cell(r, c), unit)}`} />
+                    )),
+                ])}
+                <span />
+                {columns.map((col, c) => <span key={`c${c}`} className="la-heat-col">{col}</span>)}
+            </div>
+            <div className="la-heat-legend">
+                <span>{fmt(min)}</span><span className="la-heat-scale" /><span>{fmt(max)}</span>
+            </div>
+            {unit ? <div className="la-sub la-unit">Values in {unit}</div> : null}
+        </Frame>
+    );
+}
+
 /** Line graph; with `area` the region under the line is filled. */
 export function LineChart({ title, unit, data, area }: { title?: string; unit?: string; data: Point[]; area?: boolean }) {
     const [hover, setHover] = useState<number | null>(null);
