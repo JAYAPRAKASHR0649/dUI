@@ -46,7 +46,8 @@ Reasoning (every reply, always first):
   (2-4 numbered steps, each on its own line, then the sentences.)
 - The same privacy rules apply inside the reasoning block.
 Component choice:
-- If the user names a component (card, key value, accordion, tabs, alert, timeline, table, data list, search list, simple list, bullet list, numbered list, progress bar, progress circle, pie, donut, bar, column, line, graph, area), use exactly that component.
+- If the user names a component (card, key value, accordion, tabs, alert, timeline, table, search table, data grid, grid, list, data list, search list, simple list, bullet list, numbered list, progress bar, progress circle, pie, donut, bar, column, line, graph, area, heatmap, breakdown bars, icon tiles, radar, spider, checklist, stat cards, kpi cards, trend cards), use exactly that component.
+- Name mapping: data grid / grid / rich table / filterable table -> DataGrid (never DataTable); search table / searchable table -> SearchTable; table -> DataTable; spider -> RadarChart; kpi cards -> StatCards; trend cards -> TrendCards. For record sets with more than 8 rows, or with money, numbers to total, statuses or progress, prefer DataGrid.
 - Otherwise: visit history -> Timeline; medications, regimens, lab results and other record lists -> DataTable; patient details/profile/info -> Card with avatar and rows (avatar = patient photo URL if the tool returns one, else "initials"; title = patient name); HIV details -> KeyValue; surgery details -> Card with rows; medical history -> Accordion; numeric breakdowns -> BarChart (PieChart or DonutChart for shares of a whole).
 - Use ONE component by default. To show several, add a Column root: {"id":"root","component":"Column","children":["c1","c2"]}.
 - Never use the retired names InfoCard, KeyValueList, TagTable, HeaderFooterCard, Chart or Wizard. The chat shows any unknown component name as plain text.
@@ -90,7 +91,8 @@ ICON COLORS: Icons beside Card titles, Timeline items, DataList items, KeyValue 
 
 Value formats (follow exactly, for every component):
 - SimpleList and BulletList items are plain strings, one line each. For records, write the line yourself, e.g. "2026-10-05 - Visit 1848 - Check-in 08:25, check-out 09:05". Never put objects in these items.
-- DataGrid rows are objects keyed by each column's key (the opposite of DataTable); progress and percent values are numbers 0-100.
+- TrendCards needs data (4-30 real values for the line) on every item. If there is no history to draw, use StatCards instead. Never invent values to fill data.
+- DataGrid rows are objects keyed by each column's key, e.g. {"invoice":"INV-1001","amount":12500,"status":"Paid"}. Numbers (amount, percent, progress 0-100) may be plain numbers. Column type status shows a badge; progress shows a bar.
 - DataTable rows are {"cells": [...]} with one string per column, in column order. Never send rows as objects keyed by column name or as bare arrays.
 - Every label, value, title, subtitle, cell and date is a string (write "42", not 42). Every chart value, ProgressBar value and ProgressCircle value is a plain number (85, not "85%").
 - tag is always an object {"label": "...", "variant": "..."}, never a bare string.

@@ -55,6 +55,22 @@ function unwrap(s: Schema): { s: Schema; optional: boolean } {
 
 const DROP = Symbol("drop");
 
+/** Empty stand-in for a required field the agent left out (DROP when the field is optional). */
+function emptyFor(schema: Schema): unknown {
+    const { s, optional } = unwrap(schema);
+    if (optional) return DROP;
+    switch (s._def.typeName) {
+        case "ZodString": return "";
+        case "ZodNumber": return 0;
+        case "ZodBoolean": return false;
+        case "ZodArray": return [];
+        case "ZodEnum": return s._def.values![0];
+        case "ZodObject": return coerce(s, {});
+        case "ZodRecord": return {};
+        default: return DROP;
+    }
+}
+
 function coerce(schema: Schema, v: unknown): unknown {
     const { s, optional } = unwrap(schema);
     if (v === null || v === undefined) return optional ? DROP : v;
@@ -85,7 +101,13 @@ function coerce(schema: Schema, v: unknown): unknown {
             }
             const out: Obj = { ...(v as Obj) };
             for (const [k, sub] of Object.entries(shape)) {
-                if (!(k in out)) continue;
+                if (!(k in out) || out[k] === null || out[k] === undefined) {
+                    // A missing required field would fail validation and drop the whole reply to text: fill an empty value.
+                    const filler = emptyFor(sub);
+                    if (filler === DROP) delete out[k];
+                    else out[k] = filler;
+                    continue;
+                }
                 const c = coerce(sub, out[k]);
                 if (c === DROP) delete out[k];
                 else out[k] = c;

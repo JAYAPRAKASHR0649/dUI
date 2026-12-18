@@ -61,3 +61,17 @@ test("alias component names are accepted", () => {
         assert.ok(readA2UIEnvelope(envelope(alias, { items: ["a", "b"] })), alias);
     }
 });
+
+test("missing required fields are filled so the reply still renders", () => {
+    const cases = {
+        TrendCards: { items: [{ label: "Revenue", value: "4.2L", change: "+12.5%" }] },
+        DataGrid: { columns: [{ key: "a" }] },
+        BarChart: {},
+        Checklist: { items: [{ label: "ID proof" }] },
+    };
+    for (const [name, props] of Object.entries(cases)) {
+        const env = readA2UIEnvelope(envelope(name, props));
+        assert.ok(env, `${name}: envelope rejected`);
+        for (const c of env.operations[1].updateComponents.components) assert.equal(validateComponent(c), null, `${name}: ${validateComponent(c)}`);
+    }
+});
