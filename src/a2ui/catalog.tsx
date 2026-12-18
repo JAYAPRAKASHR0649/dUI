@@ -3,6 +3,7 @@ import { createCatalog } from "@copilotkit/a2ui-renderer";
 import { LUVELO_A2UI_CATALOG_ID, luveloA2uiDefinitions } from "./definitions";
 import { Checklist, IconChip, IconTiles, StatCards, TrendCards, type StatItem, type TrendItem, type CheckItem, type Tile } from "./tiles";
 import { BarChart, BreakdownBars, RadarChart, type RadarSeries, Heatmap, type BreakdownView, LineChart, RadialChart, type Point, type Slice } from "./charts";
+import { DataGrid, type GridColumn, type GridRow } from "./grid";
 import { DataList, DataTable, NumberedList, PlainList, RecordList } from "./lists";
 import { Alert } from "./feedback";
 import { Avatar } from "./avatar";
@@ -106,7 +107,7 @@ function TabsView({ title, tabs, renderChild }: { title?: string; tabs: TabItem[
     );
 }
 
-/** Luvelo A2UI catalog: Card, Accordion, ProgressCircle, Timeline, Pie/Donut/Bar/Line/Area charts, Heatmap, BreakdownBars, IconTiles, RadarChart, Checklist, StatCards, TrendCards, Tabs, Alert, KeyValue, ProgressBar, SearchList, DataTable, SearchTable, List, Data/Simple/Bullet/Numbered lists (+ Column for layout). */
+/** Luvelo A2UI catalog: Card, Accordion, ProgressCircle, Timeline, Pie/Donut/Bar/Line/Area charts, Heatmap, BreakdownBars, IconTiles, RadarChart, Checklist, StatCards, TrendCards, Tabs, Alert, DataGrid, KeyValue, ProgressBar, SearchList, DataTable, SearchTable, List, Data/Simple/Bullet/Numbered lists (+ Column for layout). */
 export const luveloA2uiCatalog = createCatalog(
     luveloA2uiDefinitions,
     {
@@ -197,6 +198,10 @@ export const luveloA2uiCatalog = createCatalog(
             <DataTable title={props.title} columns={arr<string>(props.columns)}
                 rows={arr<{ cells: string[]; tag?: Tag }>(props.rows).map((r) => ({ ...r, cells: arr<string>(r?.cells).map(String) }))}
                 showIndex={props.showIndex} />
+        ),
+        DataGrid: ({ props }) => (
+            <DataGrid title={props.title} placeholder={props.placeholder} columns={arr<GridColumn>(props.columns)}
+                rows={arr<GridRow>(props.rows)} selectable={props.selectable} showTotals={props.showTotals} />
         ),
         SearchTable: ({ props }) => (
             <DataTable title={props.title} columns={arr<string>(props.columns)}

@@ -358,6 +358,35 @@ export function normalizeComponents(input: Obj[]): Obj[] {
             out.push({ ...rest, items: c.component === "NumberedList" ? list.map(toStep) : list.map(toLine).filter(Boolean) });
             return;
         }
+        if (c.component === "DataGrid") {
+            const slug = (x: string) => x.replace(/[\s_]/g, "").toLowerCase();
+            const rawCols = (Array.isArray(c.columns) ? c.columns : Array.isArray(c.headers) ? c.headers : []) as unknown[];
+            const rawRows = ([c.rows, c.data, c.items].find(Array.isArray) ?? []) as unknown[];
+            const firstObj = rawRows.find((r) => r && typeof r === "object" && !Array.isArray(r)) as Obj | undefined;
+            let columns = rawCols.map((h) => {
+                if (h && typeof h === "object") {
+                    const o = h as Obj;
+                    const key = String(o.key ?? o.field ?? o.id ?? o.label ?? o.title ?? o.header ?? "");
+                    return { ...o, key, label: String(o.label ?? o.title ?? o.header ?? key) };
+                }
+                return { key: String(h), label: String(h) };
+            }).filter((col) => col.key);
+            if (!columns.length && firstObj) columns = Object.keys(firstObj).map((k) => ({ key: k, label: k }));
+            const rows = rawRows.map((r) => {
+                if (Array.isArray(r)) return Object.fromEntries(columns.map((col, i) => [col.key, r[i] ?? ""]));
+                const o = asObj(r);
+                const src = Array.isArray(o.cells) ? Object.fromEntries(columns.map((col, i) => [col.key, (o.cells as unknown[])[i] ?? ""])) : o;
+                return Object.fromEntries(columns.map((col) => {
+                    const k = Object.keys(src).find((x) => slug(x) === slug(col.key)) ?? Object.keys(src).find((x) => slug(x) === slug(col.label));
+                    const v = k ? src[k] : "";
+                    return [col.key, v && typeof v === "object" && !("label" in (v as Obj)) ? toText(v) : v];
+                }));
+            });
+            const { headers: _h, data: _d, items: _i, ...rest } = c;
+            void _h; void _d; void _i;
+            out.push({ ...rest, columns, rows });
+            return;
+        }
         if (c.component === "DataTable" || c.component === "SearchTable") {
             const cols = (Array.isArray(c.columns) ? c.columns : Array.isArray(c.headers) ? c.headers : []).map((h) =>
                 h && typeof h === "object" ? String((h as Obj).label ?? (h as Obj).title ?? (h as Obj).header ?? (h as Obj).key ?? "") : String(h));

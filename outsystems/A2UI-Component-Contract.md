@@ -83,11 +83,13 @@ Components and props (? = optional). tag = {label, variant?}
 25. Checklist: title?, items [{label, checked (true/false), note?, icon? (same names as IconTiles; chosen from the label if omitted), color?}]. Read-only ticked/unticked boxes that show data (completed tasks, documents received, symptoms present); the user cannot change them.
 26. StatCards: title?, items [{value (text, e.g. "1165 +"), label, icon?, color? (hex background)}]. Solid colored cards with a big counting-up number, a label and a large icon; use for headline counts/KPIs.
 27. TrendCards: title?, items [{label, value (text), change? (e.g. "+12.5%"), period? (e.g. "vs May 5 - May 11"), data [number] (line points, oldest first), icon?, status? (good|warning|bad), goodWhen? (up|down)}]. One card or a group; the line, icon and badge are green (good), yellow (steady, under 2% change) or red (bad). Use goodWhen "down" when a rise is bad (errors, security events, readmissions).
+28. DataGrid: title?, placeholder?, columns [{key, label?, type? (text|number|currency|percent|date|status|progress), align?, prefix? (currency symbol)}] (1-12), rows [{<column key>: value}], selectable? (row checkboxes), showTotals? (totals row for number/currency). Interactive grid with search, sort, show/hide columns, compact view and CSV export; use when the user asks for a data grid or for large record sets with numbers to total.
 ICONS: Card, Timeline items, DataList items, KeyValue pairs, Checklist items and IconTiles items accept icon? (bed, activity, heart, pill, calendar, clock, stethoscope, droplet, food, walk, thermometer, syringe, flask, weight, moon, sun, user, phone, bell, file, hospital, check, mail, location, money, shield, id, alert, box). Omit it and the icon is picked from the text.
 21. ColumnChart: title?, unit?, data [{label, value (number >= 0), color?}] (1-12 columns) - vertical columns; use when the user asks for a "column chart"
 
 Value formats (follow exactly, for every component):
 - SimpleList and BulletList items are plain strings, one line each. For records, write the line yourself, e.g. "2026-10-05 - Visit 1848 - Check-in 08:25, check-out 09:05". Never put objects in these items.
+- DataGrid rows are objects keyed by each column's key (the opposite of DataTable); progress and percent values are numbers 0-100.
 - DataTable rows are {"cells": [...]} with one string per column, in column order. Never send rows as objects keyed by column name or as bare arrays.
 - Every label, value, title, subtitle, cell and date is a string (write "42", not 42). Every chart value, ProgressBar value and ProgressCircle value is a plain number (85, not "85%").
 - tag is always an object {"label": "...", "variant": "..."}, never a bare string.

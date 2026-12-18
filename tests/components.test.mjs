@@ -24,6 +24,7 @@ const SAMPLES = {
     StatCards: { items: [{ value: "1165 +", label: "Active Patients", icon: "user" }, { value: 780, label: "Appointments" }] },
     TrendCards: { items: [{ label: "Total Events", value: "24,980", change: "+12.5%", data: [3, 4, "2", 6, 5, 8] }] },
     DataTable: { columns: ["Visit ID", "Check-in"], rows: [{ "Visit ID": 951, "Check-in": "2024-05-07" }, ["1848", "2026-10-05"]] },
+    DataGrid: { columns: ["Invoice", { key: "amount", label: "Amount", type: "currency" }, { field: "status", type: "status" }], rows: [{ Invoice: "INV-1", amount: "1200.50", status: "Paid" }, ["INV-2", 300, "Pending"]], showTotals: "true" },
     SearchTable: { headers: [{ label: "Name" }, { label: "Status" }], data: [{ name: "Alpha", status: "Active", tag: { label: "Active", variant: "active" } }] },
     List: { items: [{ title: "Visit 951", meta: 2024, tag: "Closed" }] },
     DataList: { items: [{ title: "Item One", subtitle: "Brief", tag: { label: "High", variant: "high" } }] },

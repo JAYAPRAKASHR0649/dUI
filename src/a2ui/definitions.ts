@@ -242,6 +242,23 @@ export const luveloA2uiDefinitions = {
             showIndex: z.boolean().optional().describe("Show a # row-number column"),
         }),
     },
+    DataGrid: {
+        description: "Interactive data grid for larger record sets: typed columns (number, currency, percent, date, status badge, progress bar), search, sortable headers, show/hide columns, compact view, CSV export, optional row checkboxes and a totals row. Use when the user asks for a data grid or a rich/editable-looking table.",
+        props: z.object({
+            title: z.string().optional(),
+            placeholder: z.string().optional().describe("Search box hint"),
+            columns: z.array(z.object({
+                key: z.string().describe("Field name used in each row object"),
+                label: z.string().optional().describe("Header text; defaults to key"),
+                type: z.enum(["text", "number", "currency", "percent", "date", "status", "progress"]).optional().describe("How cells are shown; default text"),
+                align: z.enum(["left", "center", "right"]).optional(),
+                prefix: z.string().optional().describe("Currency symbol for type currency, e.g. $ or ₹"),
+            })).describe("1-12 columns"),
+            rows: z.array(z.record(z.string(), z.unknown())).describe("Row objects keyed by column key; values are strings or numbers (progress/percent 0-100)"),
+            selectable: z.boolean().optional().describe("Show row checkboxes"),
+            showTotals: z.boolean().optional().describe("Show a totals row for number and currency columns"),
+        }),
+    },
     SearchTable: {
         description: "Table of records with a search box that filters rows as the user types, plus sortable headers. Use when the user asks for a search table / searchable table, or for long tables.",
         props: z.object({
