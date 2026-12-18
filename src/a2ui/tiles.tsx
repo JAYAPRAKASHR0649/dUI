@@ -46,10 +46,9 @@ export function IconChip({ icon, text, color, fallback = "", size = 30, classNam
     const hay = `${key} ${(text || "").toLowerCase()}`;
     const def = ICONS[key] ?? Object.values(ICONS).find((i) => i.words.some((w) => new RegExp(`\\b${w}`).test(hay))) ?? (fallback ? ICONS[fallback] : undefined);
     if (!def) return null;
-    const c = color || def.color;
+    void color; // inline icons always use the brand red on a light red tint
     return (
-        <span className={`la-ichip ${className}`} aria-hidden="true"
-            style={{ width: size, height: size, color: c, background: `color-mix(in srgb, ${c} 14%, #fff)` }}>
+        <span className={`la-ichip ${className}`} aria-hidden="true" style={{ width: size, height: size }}>
             <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 {def.d.map((d, k) => <path key={k} d={d} />)}
             </svg>
@@ -125,9 +124,8 @@ export function Checklist({ title, items }: { title?: string; items: CheckItem[]
                             </span>
                             {(() => {
                                 const def = pickIcon(it.icon, it.label, "file");
-                                const c = it.color || def.color;
                                 return (
-                                    <span className="la-check-icon" style={{ color: c, background: `color-mix(in srgb, ${c} 14%, #fff)` }} aria-hidden="true">
+                                    <span className="la-check-icon" aria-hidden="true">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                                             {def.d.map((d, k) => <path key={k} d={d} />)}
                                         </svg>

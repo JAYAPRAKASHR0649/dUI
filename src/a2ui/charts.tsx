@@ -90,21 +90,82 @@ export function RadialChart({ title, unit, data, donut, centerLabel }: {
     );
 }
 
+/** Total / average / peak chips shown above bar, line and area charts. */
+function ChartStats({ values, labels, unit, trend }: { values: number[]; labels: string[]; unit?: string; trend?: boolean }) {
+    if (!values.length) return null;
+    const total = values.reduce((s, v) => s + v, 0);
+    const avg = total / values.length;
+    const peakI = values.indexOf(Math.max(...values));
+    const first = values[0], last = values[values.length - 1];
+    const change = trend && values.length > 1 && first !== 0 ? ((last - first) / Math.abs(first)) * 100 : null;
+    const short = (v: number) => fmt(Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(1), unit);
+    return (
+        <div className="la-cstats">
+            <div className="la-cstat"><span>{trend ? "Latest" : "Total"}</span><b>{short(trend ? last : total)}</b></div>
+            <div className="la-cstat"><span>Average</span><b>{short(avg)}</b></div>
+            <div className="la-cstat"><span>Peak · {labels[peakI]}</span><b>{short(values[peakI])}</b></div>
+            {change !== null ? (
+                <div className={`la-cstat la-cstat-chg ${change >= 0 ? "la-up" : "la-down"}`}>
+                    <span>Change</span><b>{change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}%</b>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+const compact = (v: number) =>
+    Math.abs(v) >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(1)}M`
+        : Math.abs(v) >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(1)}`;
+
 export function BarChart({ title, unit, data }: { title?: string; unit?: string; data: Slice[] }) {
+    const [hover, setHover] = useState<number | null>(null);
     const items = data.map((d, i) => ({ ...d, value: clean(d.value), color: d.color, i }));
-    const max = Math.max(...items.map((d) => d.value), 0) || 1;
+    const values = items.map((d) => d.value);
+    const total = values.reduce((s, v) => s + v, 0);
+    const step = niceStep((Math.max(...values, 0) || 1) / 4);
+    const top = Math.ceil((Math.max(...values, 0) || 1) / step) * step;
+    const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, k) => k * step);
+    const avg = values.length ? total / values.length : 0;
+    const peak = Math.max(...values, 0);
     return (
         <Frame title={title}>
-            <div className="la-bars" role="img" aria-label={title || "Bar chart"}>
-                {items.map((d) => (
-                    <div key={d.i} className="la-bar-col" title={`${d.label}: ${fmt(d.value, unit)}`}>
-                        <span className="la-bar-val">{fmt(d.value)}</span>
-                        <div className="la-bar-track">
-                            <div className="la-bar" style={{ height: `${(d.value / max) * 100}%`, ...(d.color ? { background: d.color } : {}) }} />
-                        </div>
-                        <span className="la-bar-label">{d.label}</span>
+            <ChartStats values={values} labels={items.map((d) => d.label)} unit={unit} />
+            <div className="la-bx" role="img" aria-label={title || "Bar chart"}>
+                <div className="la-bx-axis">
+                    {[...ticks].reverse().map((t) => <span key={t}>{compact(t)}</span>)}
+                </div>
+                <div className="la-bx-plot">
+                    {ticks.map((t) => <i key={t} className="la-bx-grid" style={{ bottom: `${(t / top) * 100}%` }} />)}
+                    {avg > 0 ? (
+                        <div className="la-bx-avg" style={{ bottom: `${(avg / top) * 100}%` }}><em>Avg {compact(avg)}</em></div>
+                    ) : null}
+                    <div className="la-bx-cols">
+                        {items.map((d) => {
+                            const isPeak = d.value === peak && peak > 0;
+                            return (
+                                <div key={d.i} className={`la-bx-col${hover === d.i ? " la-on" : ""}${hover !== null && hover !== d.i ? " la-dim" : ""}`}
+                                    tabIndex={0} onMouseEnter={() => setHover(d.i)} onMouseLeave={() => setHover(null)}
+                                    onFocus={() => setHover(d.i)} onBlur={() => setHover(null)}
+                                    aria-label={`${d.label}: ${fmt(d.value, unit)}`}>
+                                    <div className="la-bx-bar" style={{ height: `${(d.value / top) * 100}%`, ["--i" as string]: d.i, ...(d.color ? { background: d.color } : {}) }}>
+                                        <span className="la-bx-val">{compact(d.value)}</span>
+                                        {isPeak ? <span className="la-bx-peak">Peak</span> : null}
+                                        {hover === d.i ? (
+                                            <span className="la-bx-tip">
+                                                <b>{d.label}</b>{fmt(d.value, unit)}
+                                                <em>{total ? ((d.value / total) * 100).toFixed(1) : 0}% of total</em>
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
-                ))}
+                </div>
+                <div />
+                <div className="la-bx-labels">
+                    {items.map((d) => <span key={d.i} className={hover === d.i ? "la-on" : undefined}>{d.label}</span>)}
+                </div>
             </div>
             {unit ? <div className="la-sub la-unit">Values in {unit}</div> : null}
         </Frame>
@@ -254,14 +315,25 @@ export function Heatmap({ title, unit, rows, columns, values }: {
 }
 
 /** Line graph; with `area` the region under the line is filled. */
+/** Smooth path through points (Catmull-Rom converted to cubic Béziers). */
+function smooth(pts: Array<{ x: number; y: number }>) {
+    if (pts.length < 3) return pts.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ");
+    let d = `M${pts[0].x},${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+        const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+        const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+        d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2.x},${p2.y}`;
+    }
+    return d;
+}
+
 export function LineChart({ title, unit, data, area }: { title?: string; unit?: string; data: Point[]; area?: boolean }) {
     const [hover, setHover] = useState<number | null>(null);
     const gid = `la-g${useId().replace(/:/g, "")}`;
-    const W = 320, H = 150, L = 34, R = 310, T = 14, B = 118;
-    const { geo, min, max } = useMemo(() => {
+    const W = 480, H = 230, L = 44, R = 466, T = 18, B = 196;
+    const { geo, min, max, vals } = useMemo(() => {
         const vals = data.map((p) => (typeof p.value === "number" && Number.isFinite(p.value) ? p.value : 0));
-        // Fit the axis to the data (with padding) so trends stay visible;
-        // keep 0 as the floor only when the data already sits near it.
         const dMax = Math.max(...vals), dMin = Math.min(...vals);
         const pad = (dMax - dMin) * 0.15 || Math.abs(dMax) * 0.1 || 1;
         const hi = dMax + pad;
@@ -270,53 +342,70 @@ export function LineChart({ title, unit, data, area }: { title?: string; unit?: 
         const step = data.length > 1 ? (R - L) / (data.length - 1) : 0;
         return {
             geo: data.map((p, i) => ({ x: data.length > 1 ? L + i * step : (L + R) / 2, y: B - ((vals[i] - lo) / span) * (B - T), p, v: vals[i] })),
-            min: lo, max: hi,
+            min: lo, max: hi, vals,
         };
     }, [data]);
-    const line = geo.map((g) => `${g.x},${g.y}`).join(" ");
-    const fill = geo.length > 1 ? `M${geo[0].x},${B} L${geo.map((g) => `${g.x},${g.y}`).join(" L")} L${geo[geo.length - 1].x},${B} Z` : "";
+    const path = smooth(geo);
+    const fill = geo.length > 1 ? `${path} L${geo[geo.length - 1].x},${B} L${geo[0].x},${B} Z` : "";
     const every = Math.max(1, Math.ceil(data.length / 7));
+    const avg = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
+    const avgY = B - ((avg - min) / (max - min || 1)) * (B - T);
+    const peakI = vals.indexOf(Math.max(...vals));
     const tip = hover ?? (geo.length ? geo.length - 1 : null);
     return (
         <Frame title={title}>
-            <div className="la-chart">
-                <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={title || (area ? "Area chart" : "Line chart")}>
-                    {area ? (
-                        <defs>
-                            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stopColor="#BE1230" stopOpacity="0.28" />
-                                <stop offset="1" stopColor="#BE1230" stopOpacity="0.02" />
-                            </linearGradient>
-                        </defs>
-                    ) : null}
-                    {[0, 0.5, 1].map((f) => {
+            <ChartStats values={vals} labels={data.map((p) => p.label)} unit={unit} trend />
+            <div className="la-chart la-lx">
+                <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={title || (area ? "Area chart" : "Line chart")}
+                    onMouseLeave={() => setHover(null)}>
+                    <defs>
+                        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stopColor="#BE1230" stopOpacity={area ? 0.32 : 0.12} />
+                            <stop offset="1" stopColor="#BE1230" stopOpacity="0" />
+                        </linearGradient>
+                    </defs>
+                    {[0, 0.25, 0.5, 0.75, 1].map((f) => {
                         const y = B - f * (B - T);
                         return (
                             <g key={f}>
                                 <line x1={L} x2={R} y1={y} y2={y} className="la-grid" />
-                                <text x={L - 6} y={y + 3} textAnchor="end" className="la-axis">{fmt(+(min + f * (max - min)).toFixed(1))}</text>
+                                <text x={L - 6} y={y + 3} textAnchor="end" className="la-axis">{compact(min + f * (max - min))}</text>
                             </g>
                         );
                     })}
-                    {area && fill ? <path d={fill} fill={`url(#${gid})`} /> : null}
-                    <polyline points={line} fill="none" className="la-line" />
+                    {fill ? <path d={fill} fill={`url(#${gid})`} className="la-lx-fill" /> : null}
+                    {geo.length > 1 ? (
+                        <g className="la-lx-avg">
+                            <line x1={L} x2={R} y1={avgY} y2={avgY} />
+                            <text x={R} y={avgY - 4} textAnchor="end">Avg {compact(avg)}</text>
+                        </g>
+                    ) : null}
+                    {tip !== null && geo[tip] ? <line className="la-lx-cross" x1={geo[tip].x} x2={geo[tip].x} y1={T} y2={B} /> : null}
+                    <path d={path} fill="none" className="la-line la-lx-line" pathLength={1} />
                     {geo.map((g, i) => (
-                        <circle key={i} cx={g.x} cy={g.y} r={tip === i ? 5 : area ? 0 : 3.5} className="la-dot" />
+                        <circle key={i} cx={g.x} cy={g.y} r={tip === i ? 5.5 : i === peakI ? 4.5 : area ? 0 : 3.2}
+                            className={`la-dot${i === peakI ? " la-lx-peak" : ""}`} style={{ ["--i" as string]: i }} />
                     ))}
-                    {geo.map((g, i) => (
-                        <rect key={`h${i}`} x={g.x - 12} y={T - 8} width={24} height={B - T + 16} fill="transparent"
-                            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
-                    ))}
+                    {geo.map((g, i) => {
+                        const w = geo.length > 1 ? (R - L) / (geo.length - 1) : R - L;
+                        return <rect key={`h${i}`} x={g.x - w / 2} y={T - 8} width={w} height={B - T + 16} fill="transparent" onMouseEnter={() => setHover(i)} />;
+                    })}
                     {geo.map((g, i) =>
-                        i % every === 0 ? <text key={`t${i}`} x={g.x} y={H - 10} textAnchor="middle" className="la-axis">{g.p.label}</text> : null
+                        i % every === 0 ? <text key={`t${i}`} x={g.x} y={H - 14} textAnchor="middle" className="la-axis">{g.p.label}</text> : null
                     )}
                 </svg>
                 {tip !== null && geo[tip] ? (
-                    <div className="la-tip" style={{ left: `${(geo[tip].x / W) * 100}%`, top: `${(geo[tip].y / H) * 100}%` }}>
-                        {geo[tip].p.label}: <b>{fmt(geo[tip].v, unit)}</b>
+                    <div className="la-tip la-lx-tip" style={{ left: `${Math.min(82, Math.max(18, (geo[tip].x / W) * 100))}%`, top: `${(geo[tip].y / H) * 100}%` }}>
+                        <span>{geo[tip].p.label}</span><b>{fmt(geo[tip].v, unit)}</b>
+                        {tip > 0 && vals[tip - 1] ? (
+                            <em className={geo[tip].v >= vals[tip - 1] ? "la-up" : "la-down"}>
+                                {geo[tip].v >= vals[tip - 1] ? "▲" : "▼"} {Math.abs(((geo[tip].v - vals[tip - 1]) / Math.abs(vals[tip - 1])) * 100).toFixed(1)}%
+                            </em>
+                        ) : null}
                     </div>
                 ) : null}
             </div>
+            {unit ? <div className="la-sub la-unit">Values in {unit}</div> : null}
         </Frame>
     );
 }

@@ -35,6 +35,21 @@ function fmt(col: GridColumn, v: unknown): string {
     return text(v);
 }
 
+/** Number filter: "10-20", ">5", "<=50", "=7" or a plain number (exact or contains). */
+function matchNumber(v: unknown, f: string): boolean {
+    const n = num(v);
+    const t = f.replace(/[,\s$₹€£%]/g, "");
+    const range = t.match(/^(-?\d*\.?\d+)-(-?\d*\.?\d+)$/);
+    if (range) return n !== null && n >= +range[1] && n <= +range[2];
+    const op = t.match(/^(>=|<=|>|<|=)(-?\d*\.?\d+)$/);
+    if (op) {
+        if (n === null) return false;
+        const x = +op[2];
+        return op[1] === ">" ? n > x : op[1] === "<" ? n < x : op[1] === ">=" ? n >= x : op[1] === "<=" ? n <= x : n === x;
+    }
+    return text(v).toLowerCase().includes(f.trim().toLowerCase()) || (n !== null && String(n).includes(t));
+}
+
 function csvEscape(s: string) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
@@ -54,6 +69,11 @@ export function DataGrid({ title, columns, rows, selectable, showTotals, placeho
     const [picked, setPicked] = useState<Set<number>>(new Set());
     const [compact, setCompact] = useState(false);
     const [menu, setMenu] = useState(false);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const activeFilters = useMemo(() => Object.entries(filters).filter(([, v]) => v.trim()), [filters]);
+    const setFilter = (key: string, v: string) => setFilters((f) => ({ ...f, [key]: v }));
+    const statusOptions = useMemo(() => Object.fromEntries(columns.filter((c) => c.type === "status")
+        .map((c) => [c.key, [...new Set(rows.map((r) => text(r[c.key])).filter(Boolean))].sort()])), [columns, rows]);
 
     const visible = columns.filter((c) => !hidden.has(c.key));
 
@@ -61,7 +81,14 @@ export function DataGrid({ title, columns, rows, selectable, showTotals, placeho
         const needle = q.trim().toLowerCase();
         const out = rows
             .map((r, i) => ({ r, i }))
-            .filter(({ r }) => !needle || columns.some((c) => text(r[c.key]).toLowerCase().includes(needle)));
+            .filter(({ r }) => !needle || columns.some((c) => text(r[c.key]).toLowerCase().includes(needle)))
+            .filter(({ r }) => activeFilters.every(([key, f]) => {
+                const col = columns.find((c) => c.key === key);
+                if (!col) return true;
+                if (col.type === "status") return text(r[key]).toLowerCase() === f.toLowerCase();
+                if (isNumType(col.type)) return matchNumber(r[key], f);
+                return text(r[key]).toLowerCase().includes(f.trim().toLowerCase());
+            }));
         if (!sort) return out;
         const col = columns.find((c) => c.key === sort.key);
         return out.sort((a, b) => {
@@ -73,9 +100,9 @@ export function DataGrid({ title, columns, rows, selectable, showTotals, placeho
             else cmp = text(x).localeCompare(text(y), undefined, { numeric: true });
             return cmp * sort.dir;
         });
-    }, [rows, columns, q, sort]);
+    }, [rows, columns, q, sort, activeFilters]);
 
-    const pg = usePager(list, `${q}|${sort?.key}|${sort?.dir}`);
+    const pg = usePager(list, `${q}|${sort?.key}|${sort?.dir}|${JSON.stringify(activeFilters)}`);
     const onSort = (key: string) => setSort((s) => (s?.key === key ? (s.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }));
 
     const pageIds = pg.items.map((x) => x.i);
@@ -160,6 +187,7 @@ export function DataGrid({ title, columns, rows, selectable, showTotals, placeho
             <div className="la-sub la-pad la-dg-count">
                 {list.length} of {rows.length} rows{selectable && picked.size ? ` · ${picked.size} selected` : ""}
                 {selectable && picked.size ? <button type="button" className="la-dg-link" onClick={() => setPicked(new Set())}>Clear</button> : null}
+                {activeFilters.length ? <button type="button" className="la-dg-link" onClick={() => setFilters({})}>Clear filters ({activeFilters.length})</button> : null}
             </div>
             <div className="la-table-wrap la-dg-wrap">
                 <table className="la-table la-dg-table">
@@ -178,10 +206,36 @@ export function DataGrid({ title, columns, rows, selectable, showTotals, placeho
                                 </th>
                             ))}
                         </tr>
+                        <tr className="la-dg-filters">
+                            {selectable ? <th className="la-dg-sel" /> : null}
+                            {visible.map((c) => {
+                                const label = c.label ?? c.key;
+                                const v = filters[c.key] ?? "";
+                                return (
+                                    <th key={c.key}>
+                                        {c.type === "status" ? (
+                                            <select className={`la-dg-filter${v ? " la-on" : ""}`} value={v} onChange={(e) => setFilter(c.key, e.target.value)} aria-label={`Filter ${label}`}>
+                                                <option value="">All</option>
+                                                {(statusOptions[c.key] ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+                                            </select>
+                                        ) : (
+                                            <span className="la-dg-fwrap">
+                                                <input className={`la-dg-filter${v ? " la-on" : ""}`} type="text" value={v}
+                                                    onChange={(e) => setFilter(c.key, e.target.value)}
+                                                    placeholder={isNumType(c.type) ? ">1000, 10-20" : c.type === "date" ? "2026-12" : "Search"}
+                                                    title={isNumType(c.type) ? "Type a number, a range like 10-20, or >, <, >=, <=" : undefined}
+                                                    aria-label={`Filter ${label}`} />
+                                                {v ? <button type="button" className="la-dg-fx" onClick={() => setFilter(c.key, "")} aria-label={`Clear ${label} filter`}>×</button> : null}
+                                            </span>
+                                        )}
+                                    </th>
+                                );
+                            })}
+                        </tr>
                     </thead>
                     <tbody>
                         {list.length === 0 ? (
-                            <tr><td className="la-empty" colSpan={span}>{q ? "No matching rows." : "No data available."}</td></tr>
+                            <tr><td className="la-empty" colSpan={span}>{q || activeFilters.length ? "No matching rows." : "No data available."}</td></tr>
                         ) : (
                             pg.items.map(({ r, i }) => (
                                 <tr key={i} className={picked.has(i) ? "la-dg-on" : undefined}>
