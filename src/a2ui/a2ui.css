@@ -485,7 +485,7 @@
 .la-heat-row { font-size: 10.5px; font-weight: 600; color: var(--la-muted); padding-right: 6px; text-align: right; }
 .la-heat-col { font-size: 9.5px; color: var(--la-muted); text-align: center; white-space: nowrap; overflow: hidden; }
 .la-heat-legend { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 11px; color: var(--la-muted); }
-.la-heat-scale { width: 110px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, #E6E0FB, #6D28D9); }
+.la-heat-scale { width: 110px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, #FFE4E9, #BE1230); }
 @media (prefers-reduced-motion: reduce) { .la-heat-cell { transition: none; } }
 
 /* Breakdown bars */

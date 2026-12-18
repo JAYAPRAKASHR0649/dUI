@@ -283,7 +283,7 @@ function niceStep(raw: number) {
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 }
 
-/** Heatmap: a grid of cells whose purple shade follows the value (low = light, high = dark). */
+/** Heatmap: a grid of cells whose red shade follows the value (low = light, high = dark). */
 export function Heatmap({ title, unit, rows, columns, values }: {
     title?: string; unit?: string; rows: string[]; columns: string[]; values: number[][];
 }) {
@@ -291,7 +291,7 @@ export function Heatmap({ title, unit, rows, columns, values }: {
     const all = rows.flatMap((_, r) => columns.map((_, c) => cell(r, c)));
     const max = Math.max(...all, 0), min = Math.min(...all, max);
     const span = max - min || 1;
-    const shade = (v: number) => `color-mix(in srgb, #6D28D9 ${Math.round(12 + ((v - min) / span) * 88)}%, #F3F0FF)`;
+    const shade = (v: number) => `color-mix(in srgb, #BE1230 ${Math.round(10 + ((v - min) / span) * 90)}%, #FFF5F7)`;
     return (
         <Frame title={title}>
             <div className="la-heat" role="img" aria-label={title || "Heatmap"}
