@@ -1267,12 +1267,6 @@ export default function App({
         );
     }, []);
 
-    useEffect(() => {
-        console.log("[CopilotKit] Transport:", config.transport);
-        console.log("[CopilotKit] Cloud URL:", config.cloudUrl);
-        console.log("[CopilotKit] Agent ID:", config.agentId);
-    }, [config.transport, config.cloudUrl, config.agentId]);
-
     if (config.error) {
         console.error("[Luvelo] Transport configuration error:", config.error);
         const widgetClassName = [

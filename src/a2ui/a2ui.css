@@ -725,3 +725,100 @@ select.la-dg-filter { padding-right: 4px; cursor: pointer; }
 .la-ms-legend button.la-off { opacity: .4; text-decoration: line-through; }
 .la-ms-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .la-ms-legend i.la-ms-key-line { height: 3px; width: 14px; border-radius: 2px; }
+
+/* ===== Responsive / overflow guard =====================================
+   Every component must fit the chat bubble at any width (narrow side panel,
+   phone, wide screen). Nothing may push the bubble wider than its column. */
+.la-card, .la-column, .la-card *, .la-column * { box-sizing: border-box; }
+.la-card, .la-column { min-width: 0; }
+/* Text parts of a row may shrink and wrap (between words); fixed parts never squash. */
+.la-grow, .la-check-text, .la-reason-label, .la-bar-col, .la-brk-bar { min-width: 0; }
+.la-card svg, .la-column svg { flex-shrink: 0; }
+.la-avatar, .la-tag, .la-ichip, .la-tile-icon, .la-check-icon, .la-dg-btn, .la-pager-btns button,
+.la-card button:not(.la-acc-head):not(.la-dl-row), .la-column button:not(.la-acc-head):not(.la-dl-row) { flex-shrink: 0; }
+/* Tick boxes and radio buttons always visible, whatever the host theme does. */
+.la-card input[type="checkbox"], .la-card input[type="radio"],
+.la-column input[type="checkbox"], .la-column input[type="radio"] {
+    appearance: auto; -webkit-appearance: auto; display: inline-block; position: static; opacity: 1;
+    width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--la-accent, #BE1230); cursor: pointer;
+}
+/* Text inputs never force a row wider than the card. */
+.la-card input[type="search"], .la-card input[type="text"], .la-column input[type="search"], .la-column input[type="text"] { min-width: 0; max-width: 100%; }
+.la-card, .la-column { max-width: 100%; overflow-wrap: break-word; }
+.la-card svg, .la-column svg { max-width: 100%; }
+.la-card img, .la-column img, .la-card canvas, .la-column canvas { max-width: 100%; height: auto; }
+
+/* Fixed minimum widths become "at most the available width". */
+.la-card.la-center { min-width: min(150px, 100%); }
+.la-legend { min-width: min(150px, 100%); }
+.la-dg-search { min-width: 0; flex: 1 1 140px; max-width: 100%; }
+.la-dg-prog { min-width: min(110px, 100%); }
+.la-dg-menu { max-width: min(280px, calc(100vw - 32px)); }
+.la-heat-scale { width: min(110px, 40%); }
+.la-tiles { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+.la-stats { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+.la-trends { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.la-trends-one { grid-template-columns: minmax(0, 380px); }
+.la-ms-tip { min-width: 0; max-width: 200px; }
+
+/* Key-value rows: long values wrap instead of overflowing. */
+.la-kvl { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); }
+.la-kvl > * { overflow-wrap: break-word; }
+
+/* Tables and grids scroll sideways inside their own box, never the bubble. */
+.la-table-wrap, .la-dg, .la-dg-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.la-table th, .la-table td { overflow-wrap: normal; word-break: normal; }
+.la-table td { max-width: 260px; overflow-wrap: anywhere; }
+
+/* Tooltips wrap rather than running off the edge. */
+.la-tip, .la-brk-tip, .la-radar-tip, .la-trend-tip, .la-bx-tip { white-space: normal; max-width: min(220px, 80vw); width: max-content; }
+
+/* Tabs and tags never force width. */
+.la-tabs { max-width: 100%; scrollbar-width: none; }
+.la-tabs::-webkit-scrollbar { display: none; }
+.la-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* Rows that must wrap when space runs out. */
+.la-kv, .la-head, .la-heat-legend, .la-brk-head, .la-check-head, .la-pager, .la-pager-btns, .la-dg-toolbar, .la-dg-count { flex-wrap: wrap; }
+.la-kv > :first-child { flex: 1 1 auto; }
+.la-kv > :last-child { text-align: right; margin-left: auto; max-width: 100%; }
+.la-brk-head > :first-child, .la-check-head > :first-child { flex: 1 1 auto; min-width: 0; }
+.la-title { overflow-wrap: break-word; min-width: 0; }
+.la-table th button { white-space: nowrap; }
+.la-stat > * { min-width: 0; }
+
+/* Data grid toolbar: title on its own line, controls in one tidy row below. */
+.la-dg-bar .la-title { flex: 1 0 100%; margin-bottom: 0; overflow-wrap: break-word; }
+.la-dg-bar .la-grow:not(.la-title) { display: none; }
+.la-dg-bar .la-dg-search { flex: 1 1 140px; }
+.la-dg-btn { flex: none; white-space: nowrap; }
+
+/* KPI cards: small icon on top, value and label below using the full card
+   width. Names wrap between words; numbers, phones and IDs never split.
+   Columns follow the width of the chat (container query), not the screen. */
+.la-stats-wrap { container-type: inline-size; }
+.la-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+@container (min-width: 520px) { .la-stats { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; } }
+@container (max-width: 260px) { .la-stats { grid-template-columns: minmax(0, 1fr); } }
+.la-stat { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 14px; min-height: 0; }
+.la-stat-icon { order: -1; align-self: flex-end; position: static; }
+.la-stat-icon svg { width: 26px; height: 26px; }
+.la-stat-text { position: relative; z-index: 1; min-width: 0; padding: 0; }
+.la-stat-value { font-size: 22px; line-height: 1.2; overflow-wrap: normal; word-break: normal; }
+.la-stat-value-long { font-size: 15px; line-height: 1.3; letter-spacing: 0; }
+.la-stat-label { margin-top: 4px; font-size: 12.5px; overflow-wrap: break-word; }
+
+@media (max-width: 520px) {
+    .la-brk-row { gap: 10px; }
+    .la-card, .la-column { font-size: 12.5px; }
+    .la-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .la-trends, .la-trends-one { grid-template-columns: minmax(0, 1fr); }
+    .la-bx { grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 160px auto; }
+    .la-radar svg { max-width: 100%; }
+}
+@media (max-width: 360px) {
+    .la-tiles { grid-template-columns: minmax(0, 1fr); }
+}
+/* Single-value cards (progress circle) line up with the other cards. */
+.la-card.la-center { display: flex; width: 100%; }

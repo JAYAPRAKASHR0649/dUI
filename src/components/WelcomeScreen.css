@@ -53,7 +53,7 @@
 
 .luvelo-widget .lv-welcome-hero-art {
     flex: 0 1 42%;
-    min-width: 220px;
+    min-width: min(220px, 100%);
     display: flex;
     align-items: center;
     justify-content: center;

@@ -43,7 +43,7 @@
     right: 28px;
     bottom: 28px;
 
-    width: 485px;
+    width: min(485px, calc(100vw - 32px));
     height: 100%;
 
     max-width: calc(100vw - 32px);
@@ -647,3 +647,14 @@
 }
 .luvelo-widget .luvelo-launcher:hover { background: #2A2A2A; }
 .luvelo-widget .luvelo-launcher:focus-visible { outline: 3px solid #1E9BEA; outline-offset: 3px; }
+
+/* Chat messages never push the panel wider than its column. */
+.luvelo-widget .luvelo-transcript,
+.luvelo-widget .luvelo-transcript-stack,
+.luvelo-widget .luvelo-transcript-stack > * { min-width: 0; max-width: 100%; }
+.luvelo-widget .luvelo-transcript-stack * { overflow-wrap: break-word; }
+.luvelo-widget .luvelo-transcript-stack pre,
+.luvelo-widget .luvelo-transcript-stack table { max-width: 100%; overflow-x: auto; display: block; }
+.luvelo-widget .luvelo-transcript-stack img,
+.luvelo-widget .luvelo-transcript-stack video { max-width: 100%; height: auto; }
+.luvelo-widget .luvelo-transcript-stack svg { max-width: 100%; }

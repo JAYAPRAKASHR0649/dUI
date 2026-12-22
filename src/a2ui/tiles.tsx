@@ -147,6 +147,18 @@ export function Checklist({ title, items }: { title?: string; items: CheckItem[]
 export type StatItem = { value?: string | number; label?: string; icon?: string; color?: string };
 const STAT_COLORS = ["#4A7DFF", "#3CC6D6", "#3D4652", "#DC2626", "#8B5CF6", "#F59E0B", "#10B981", "#EC4899"];
 
+/** True when the value is an amount worth animating ("1165 +", "$2,400", "98%", "19").
+ *  Phone numbers, IDs, dates and text ("26876540000", "XBWDVB", "2007-01-17") are shown as-is. */
+function isQuantity(text: string, num: string): boolean {
+    const t = text.trim();
+    if (/[A-Za-z]{3,}/.test(t.replace(/\b(yrs?|years?|days?|kg|cm|mg|ml|bpm|mmHg)\b/gi, ""))) return false;
+    if (/\d[-/:]\d/.test(t)) return false;                  // dates, times, ranges, phone formats
+    const digits = num.replace(/[^\d]/g, "");
+    if (!num.includes(",") && digits.length >= 7) return false; // long digit runs are identifiers (phones, IDs)
+    if (/^0\d/.test(digits)) return false;                      // leading zero = code, not amount
+    return true;
+}
+
 /** Counts a number up from 0 once; keeps any text around it (e.g. "1165 +", "$2,400", "98%"). */
 function CountUp({ value }: { value: string | number }) {
     const text = String(value ?? "");
@@ -165,9 +177,9 @@ function CountUp({ value }: { value: string | number }) {
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
     }, [target]);
-    if (!m || !Number.isFinite(target)) return <>{text}</>;
+    if (!m || !Number.isFinite(target) || !isQuantity(text, m[0])) return <>{text}</>;
     const dec = (m[0].split(".")[1] || "").length;
-    const shown = n.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: m[0].includes(",") || Math.abs(target) >= 10000 });
+    const shown = n.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: m[0].includes(",") });
     return <>{text.slice(0, m.index)}{shown}{text.slice((m.index ?? 0) + m[0].length)}</>;
 }
 
@@ -186,7 +198,7 @@ export function StatCards({ title, items }: { title?: string; items: StatItem[] 
                         <div key={i} className="la-stat" tabIndex={0} style={{ background: bg, ["--i" as string]: i }}
                             title={`${it.value ?? ""} ${it.label ?? ""}`.trim()}>
                             <div className="la-stat-text">
-                                <div className="la-stat-value"><CountUp value={it.value ?? ""} /></div>
+                                <div className={`la-stat-value${String(it.value ?? "").length > 8 ? " la-stat-value-long" : ""}`}><CountUp value={it.value ?? ""} /></div>
                                 {it.label ? <div className="la-stat-label">{it.label}</div> : null}
                             </div>
                             <span className="la-stat-icon" aria-hidden="true">

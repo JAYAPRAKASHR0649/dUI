@@ -156,7 +156,7 @@
 
     z-index: 10;
 
-    width: 220px;
+    width: min(220px, calc(100vw - 48px));
     padding: 10px 12px;
 
     border: 1px solid #f0c6ca;

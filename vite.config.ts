@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -31,6 +32,15 @@ function inlineCssIntoJs(): Plugin {
 
 export default defineConfig({
   plugins: [react(), inlineCssIntoJs()],
+
+  resolve: {
+    // Keep the diagram library out of the bundle (see src/stubs/mermaid.ts).
+    // Keep the code highlighter to a few languages (see src/stubs/shiki.ts).
+    alias: [
+      { find: /^mermaid$/, replacement: fileURLToPath(new URL("./src/stubs/mermaid.ts", import.meta.url)) },
+      { find: /^shiki$/, replacement: fileURLToPath(new URL("./src/stubs/shiki.ts", import.meta.url)) },
+    ],
+  },
 
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
