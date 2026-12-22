@@ -43,7 +43,7 @@
 
 .luvelo-widget .lv-speech-button:hover {
     background: #f8e9eb;
-    color: var(--luvelo-primary, #BE1230);
+    color: #d24d57;
 }
 
 
@@ -58,7 +58,7 @@
 ========================================= */
 
 .luvelo-widget .lv-speech-button.is-recording {
-    background: var(--luvelo-primary, #BE1230);
+    background: #d24d57;
     color: #ffffff;
 
     animation: lv-recording-pulse 1.5s infinite;
@@ -71,7 +71,7 @@
 
 .luvelo-widget .lv-speech-button.is-transcribing {
     background: #f8e9eb;
-    color: var(--luvelo-primary, #BE1230);
+    color: #d24d57;
 }
 
 
@@ -86,7 +86,7 @@
     height: 16px;
 
     border: 2px solid #ebc3c7;
-    border-top-color: var(--luvelo-primary, #BE1230);
+    border-top-color: #d24d57;
     border-radius: 50%;
 
     animation: lv-speech-spin 0.8s linear infinite;
@@ -115,7 +115,7 @@
     border-radius: 8px;
 
     background: #ffffff;
-    color: var(--luvelo-primary, #BE1230);
+    color: #d24d57;
 
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
 
@@ -138,7 +138,7 @@
 
     border-radius: 50%;
 
-    background: var(--luvelo-primary, #BE1230);
+    background: #d24d57;
 
     animation: lv-recording-blink 1s infinite;
 }
@@ -179,15 +179,15 @@
 @keyframes lv-recording-pulse {
 
     0% {
-        box-shadow: 0 0 0 0 rgba(190, 18, 48, 0.4);
+        box-shadow: 0 0 0 0 rgba(210, 77, 87, 0.4);
     }
 
     70% {
-        box-shadow: 0 0 0 8px rgba(190, 18, 48, 0);
+        box-shadow: 0 0 0 8px rgba(210, 77, 87, 0);
     }
 
     100% {
-        box-shadow: 0 0 0 0 rgba(190, 18, 48, 0);
+        box-shadow: 0 0 0 0 rgba(210, 77, 87, 0);
     }
 
 }

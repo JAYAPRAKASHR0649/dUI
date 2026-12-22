@@ -424,32 +424,42 @@
    SCROLLBAR
 ========================================= */
 
-.luvelo-widget .luvelo-chat-body * {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
+/* Scrollbars inside the bot stay hidden; each one appears only while the
+   pointer is over that scroll area. !important beats host-page (OutSystems
+   theme) scrollbar rules. */
+.luvelo-widget,
+.luvelo-widget * {
+    scrollbar-width: thin !important;
+    scrollbar-color: transparent transparent !important;
 }
 
-.luvelo-widget:hover .luvelo-chat-body * {
-    scrollbar-color: #b8b8bf transparent;
+.luvelo-widget :hover,
+.luvelo-widget:hover {
+    scrollbar-color: #b8b8bf transparent !important;
 }
 
-.luvelo-widget .luvelo-chat-body *::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+.luvelo-widget::-webkit-scrollbar,
+.luvelo-widget *::-webkit-scrollbar {
+    width: 5px !important;
+    height: 5px !important;
+    background: transparent !important;
 }
 
-.luvelo-widget .luvelo-chat-body *::-webkit-scrollbar-track {
-    background: transparent;
+.luvelo-widget::-webkit-scrollbar-track,
+.luvelo-widget *::-webkit-scrollbar-track,
+.luvelo-widget *::-webkit-scrollbar-corner {
+    background: transparent !important;
 }
 
-.luvelo-widget .luvelo-chat-body *::-webkit-scrollbar-thumb {
-    background: transparent;
+.luvelo-widget::-webkit-scrollbar-thumb,
+.luvelo-widget *::-webkit-scrollbar-thumb {
+    background: transparent !important;
     border-radius: 8px;
 }
 
-.luvelo-widget:hover .luvelo-chat-body *::-webkit-scrollbar-thumb {
-    background: #b8b8bf;
-    border-radius: 8px;
+.luvelo-widget:hover::-webkit-scrollbar-thumb,
+.luvelo-widget *:hover::-webkit-scrollbar-thumb {
+    background: #b8b8bf !important;
 }
 
 /* Mobile responsiveness */

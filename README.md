@@ -1,14 +1,13 @@
 # Luvelo Patient Care Assistant UI (`dUI`)
 
-A responsive, OutSystems-ready healthcare chatbot UI and clinical component kit matching the **Luvelo Clinical Design System**.
+React chat UI for the Patient Care Agent, built into one script (`copilotkit.js`) that the OutSystems app loads.
 
-## Files
-- `luvelo-chatbot.bundle.js` — Single-file JS library (auto-injects CSS + initializes widget) for OutSystems **Required Scripts**.
-- `luvelo-chatbot.css` — Standalone CSS stylesheet.
-- `luvelo-chatbot.js` — Standalone JavaScript controller.
-- `luvelo-chatbot.html` — Demo page.
+## Build
+1. Copy `.env.example` to `.env` and fill it in.
+2. `npm install`, then `npm run build`. Output: `dist/copilotkit.js` (copy it to `copilotkit.js` and upload it to OutSystems).
+3. `npm test` runs the tests.
 
-## OutSystems Usage
-1. Import `luvelo-chatbot.bundle.js` into **Scripts** and add it to your Screen/Web Block **Required Scripts** (or import `luvelo-chatbot.css` + `luvelo-chatbot.js` separately).
-2. Place the `.luvelo-widget-container` HTML in your Web Block or HTML Element.
-3. Call `window.LuveloChatbot.init()` in `OnReady` if rendered dynamically.
+## OutSystems scripts (`outsystems/`)
+- `OnAfterFetch.js` — sends the screen and patient data to the chat (UpdateClinicalContext JavaScript node).
+- `OnReady.js` — mounts the chat on the screen.
+- `A2UI-Component-Contract.md` — the component rules the agent follows.

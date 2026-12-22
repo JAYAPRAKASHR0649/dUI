@@ -22,6 +22,10 @@ export const APP_CONFIG = {
         maxSizeBytes: num("VITE_ATTACHMENT_MAX_SIZE_MB", 20) * 1024 * 1024,
         maxConcurrentUploads: num("VITE_ATTACHMENT_MAX_CONCURRENT", 1),
     },
+    speech: {
+        transcriptionUrl: text("VITE_SPEECH_TRANSCRIBE_URL", "https://dev.luvelo.org/CloneOfOutpatient_2112/rest/SpeechToTextAPI/Transcribe"),
+        timeoutMs: num("VITE_SPEECH_TIMEOUT_SECONDS", 60) * 1000,
+    },
     ui: {
         pageSize: num("VITE_TABLE_PAGE_SIZE", 10),
         containerId: text("VITE_EMBED_CONTAINER_ID", "b1-body"),

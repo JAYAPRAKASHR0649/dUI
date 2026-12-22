@@ -3,11 +3,19 @@ import { useSpeechToText } from "../useSpeechToText";
 import "./SpeechToTextButton.css";
 
 interface SpeechToTextButtonProps {
+
+    onTranscription: (text: string) => void;
+
     disabled?: boolean;
+
 }
 
 export default function SpeechToTextButton({
-    disabled = false,
+
+    onTranscription,
+
+    disabled = false
+
 }: SpeechToTextButtonProps) {
 
     const {
@@ -16,11 +24,17 @@ export default function SpeechToTextButton({
 
         isRecording,
 
+        isTranscribing,
+
         startRecording,
 
         stopRecording
 
-    } = useSpeechToText();
+    } = useSpeechToText({
+
+        onTranscription
+
+    });
 
 
     return (
@@ -33,21 +47,27 @@ export default function SpeechToTextButton({
 
                 className={[
                     "lv-speech-button",
-                    isRecording ? "is-recording" : ""
+                    isRecording ? "is-recording" : "",
+                    isTranscribing ? "is-transcribing" : ""
                 ].filter(Boolean).join(" ")}
 
-                disabled={disabled && !isRecording}
+                disabled={
+                    isTranscribing ||
+                    (disabled && !isRecording)
+                }
 
                 aria-label={
                     isRecording
                         ? "Stop recording"
-                        : "Voice transcription unavailable"
+                        : "Start voice recording"
                 }
 
                 title={
                     isRecording
                         ? "Stop recording"
-                        : "Voice transcription is unavailable in cloud-only mode"
+                        : isTranscribing
+                            ? "Transcribing audio"
+                            : "Speak to Luvelo AI"
                 }
 
                 onClick={(event) => {
@@ -70,7 +90,11 @@ export default function SpeechToTextButton({
 
             >
 
-                {isRecording ? (
+                {isTranscribing ? (
+
+                    <span className="lv-speech-spinner" />
+
+                ) : isRecording ? (
 
                     <svg
                         width="18"
@@ -133,6 +157,20 @@ export default function SpeechToTextButton({
                     <span className="lv-recording-dot" />
 
                     Recording...
+
+                </div>
+
+            )}
+
+
+            {isTranscribing && (
+
+                <div
+                    className="lv-speech-status"
+                    role="status"
+                >
+
+                    Transcribing...
 
                 </div>
 

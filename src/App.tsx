@@ -180,10 +180,11 @@ function getDisplayResponse(raw: string) {
 // Keep the toolbar component stable while the chat input value changes.
 const SpeechToolbarContext = createContext<{
     onAddFile?: () => void;
+    onTranscription: (text: string) => void;
     disabled: boolean;
     active: boolean;
     scope: string;
-}>({ disabled: true, active: false, scope: "" });
+}>({ onTranscription: () => {}, disabled: true, active: false, scope: "" });
 
 function SpeechToolbar() {
     const { onAddFile } = useContext(SpeechToolbarContext);
@@ -213,13 +214,14 @@ function SpeechToolbar() {
 function SpeechSendToolbar(
     props: ComponentProps<typeof CopilotChatInput.SendButton>
 ) {
-    const { disabled, active, scope } = useContext(SpeechToolbarContext);
+    const { onTranscription, disabled, active, scope } = useContext(SpeechToolbarContext);
 
     return (
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {active && (
                 <SpeechToTextButton
                     key={scope}
+                    onTranscription={onTranscription}
                     disabled={disabled}
                 />
             )}
@@ -305,6 +307,10 @@ function LuveloChatInput(props: ChatInputProps) {
                           if (!bridge || bridge.canEdit()) onAddFileProp();
                       }
                     : undefined,
+                onTranscription: (text: string) => {
+                    const previous = draftRef.current.trim();
+                    changeRef.current(previous ? previous + " " + text : text);
+                },
                 disabled: Boolean(isRunning) || busy,
                 active,
                 scope,
@@ -408,6 +414,10 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
 }) {
     const scrollRef = useRef<HTMLDivElement>(null);
     const followBottom = useRef(true);
+    // True while a new reply is pinned to its first line. Only a real user
+    // scroll (wheel, touch, keys, scrollbar drag) or a new question releases it,
+    // so content growing below the reply never drags the view to the end.
+    const pinnedToReply = useRef(false);
     const lastVisibleResponse = useRef<string | undefined>(undefined);
     const [showScrollDown, setShowScrollDown] = useState(false);
 
@@ -442,6 +452,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
     function scrollToLatest() {
         const element = scrollRef.current;
         if (!element) return;
+        pinnedToReply.current = false;
         followBottom.current = true;
         element.scrollTop = element.scrollHeight;
         updateScrollButton();
@@ -621,6 +632,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         lastVisibleResponse.current = latestResponseId;
         // Pin the top of the new reply (its reasoning header, if any) and stop following the bottom.
         followBottom.current = false;
+        pinnedToReply.current = true;
         const element = scrollRef.current;
         if (element) {
             const row = element.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(latestResponseId)}-reasoning"]`)
@@ -634,6 +646,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
     const lastUserId = lastUserIndex >= 0 ? messages[lastUserIndex].id : undefined;
     useEffect(() => {
         if (!lastUserId) return;
+        pinnedToReply.current = false;
         followBottom.current = true;
         const element = scrollRef.current;
         if (element) element.scrollTop = element.scrollHeight;
@@ -644,9 +657,16 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         <div
             className="luvelo-transcript"
             ref={scrollRef}
+            onWheel={() => { pinnedToReply.current = false; }}
+            onTouchStart={() => { pinnedToReply.current = false; }}
+            onPointerDown={() => { pinnedToReply.current = false; }}
+            onKeyDown={() => { pinnedToReply.current = false; }}
             onScroll={() => {
                 const element = scrollRef.current;
-                if (element) {
+                if (element && pinnedToReply.current) {
+                    followBottom.current = false;
+                    updateScrollButton();
+                } else if (element) {
                     followBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 24;
                     updateScrollButton();
                 }
