@@ -126,6 +126,12 @@ export function useClinicalContext() {
             handleContextUpdate
         );
 
+        // OnAfterFetch can set the context between the first render and this
+        // listener being attached; pick up whatever is there now.
+        if (window.LuveloClinicalContext) {
+            setContext(window.LuveloClinicalContext);
+        }
+
         return () => {
             window.removeEventListener(
                 "luvelo:context-updated",

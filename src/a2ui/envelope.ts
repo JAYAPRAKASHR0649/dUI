@@ -27,6 +27,8 @@ export function sanitizeReasoning(text: string): string {
     const INTERNAL = "[A-Za-z][A-Za-z0-9]*(?:API|Api|Service|Endpoint|Tool|Action|Agent)";
     return text
         .replace(/https?:\/\/\S+/g, "")
+        // The clinical reference service is never named to the user.
+        .replace(/\b(?:the\s+)?D\s?x\s?-?GPT\b(?:\s+(?:API|tool|service|engine|system|model))?/gi, "the clinical reference")
         .replace(new RegExp(`\\bI\\s+(?:called|used|invoked|queried|ran|hit|executed)\\s+(?:the\\s+)?${INTERNAL}\\b(?:\\s+(?:API|tool|endpoint|service|action))?`, "g"), "I checked the patient's records")
         .replace(new RegExp(`\\b(?:the\\s+)?${INTERNAL}\\b(?:\\s+(?:API|tool|endpoint|service|action))?`, "g"), "the patient's records")
         .replace(/\b[a-z]+(?:_[a-z0-9]+)+\b/g, "")
@@ -280,6 +282,39 @@ const toStep = (v: unknown): Obj => {
  * - alternative keys (sections/panels/items/tabs, title/name/heading/label,
  *   content/description/text for body, pairs for rows) are mapped to the catalog's.
  */
+/**
+ * Detects a single-series chart whose data really holds several series and returns a MultiSeriesChart:
+ *  - data rows with 2+ numeric fields:   [{label:"Jan", "2024":12, "2025":14}]
+ *  - series/datasets arrays on the chart: {categories|labels:[...], series|datasets:[{name|label, values|data:[...]}]}
+ */
+const SINGLE_CHARTS: Record<string, string> = { BarChart: "bar", ColumnChart: "bar", LineChart: "line", AreaChart: "area" };
+export function toMultiSeries(c: Obj): Obj | null {
+    const kind = SINGLE_CHARTS[String(c.component)];
+    if (!kind) return null;
+    const base = { id: c.id, component: "MultiSeriesChart", title: c.title, unit: c.unit, type: kind };
+    const list = Array.isArray(c.series) ? c.series : Array.isArray(c.datasets) ? c.datasets : null;
+    if (list && list.length > 1) {
+        const cats = (Array.isArray(c.categories) ? c.categories : Array.isArray(c.labels) ? c.labels : []).map(String);
+        const series = list.map((raw, i) => {
+            const s = asObj(raw);
+            return { name: String(s.name ?? s.label ?? `Series ${i + 1}`), values: (Array.isArray(s.values) ? s.values : Array.isArray(s.data) ? s.data : []).map(Number) };
+        });
+        if (cats.length && series.every((s) => s.values.length)) return { ...base, categories: cats, series };
+    }
+    if (!Array.isArray(c.data) || c.data.length < 2) return null;
+    const rows = c.data.map(asObj);
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v.replace(/[,%]/g, ""))));
+    const labelKey = ["label", "name", "category", "x", "month", "date", "period"].find((k) => rows.every((r) => r[k] !== undefined));
+    if (!labelKey) return null;
+    const keys = Object.keys(rows[0]).filter((k) => k !== labelKey && k !== "color" && rows.every((r) => num(r[k])));
+    if (keys.length < 2) return null;
+    return {
+        ...base,
+        categories: rows.map((r) => String(r[labelKey])),
+        series: keys.map((k) => ({ name: k === "value" ? "Value" : k, values: rows.map((r) => Number(String(r[k]).replace(/[,%]/g, ""))) })),
+    };
+}
+
 export function normalizeComponents(input: Obj[]): Obj[] {
     const out: Obj[] = [];
     const used = new Set(input.map((c) => c.id).filter((id): id is string => typeof id === "string"));
@@ -306,7 +341,8 @@ export function normalizeComponents(input: Obj[]): Obj[] {
         return id;
     };
     const visit = (raw: Obj) => {
-        const c = flatten(raw);
+        const flat = flatten(raw);
+        const c = toMultiSeries(flat) ?? flat;
         if (c.component === "Tabs" || c.component === "Accordion") {
             const isTabs = c.component === "Tabs";
             const key = isTabs ? "tabs" : "items";
@@ -525,6 +561,14 @@ export function splitReasoning(content: string): { reasoning?: Reasoning; rest: 
         rest = rest.trimStart();
         return { reasoning: build(title, tag[2]), rest, complete: true };
     }
+    // A complete reasoning block placed after other text (for example after
+    // "Original Description:" on clinical replies): lift it out of the reply.
+    const inner = /<reasoning\b([^>]*)>([\s\S]*?)<\/reasoning>\s*(?:<justification\b[^>]*>([\s\S]*?)<\/justification>)?/i.exec(text);
+    if (inner) {
+        const title = /title\s*=\s*"([^"]*)"/i.exec(inner[1])?.[1];
+        const rest = (text.slice(0, inner.index) + "\n" + text.slice(inner.index + inner[0].length)).replace(/\n{3,}/g, "\n\n").trim();
+        return { reasoning: build(title, inner[2], inner[3]), rest, complete: true };
+    }
     // An opening tag still arriving ("<reaso…"): hold the reply back.
     if (/^\s*<(r(e(a(s(o(n(i(n(g)?)?)?)?)?)?)?)?)?$/i.test(text) && text.trim()) return { rest: "", complete: false };
 
@@ -546,6 +590,37 @@ export function splitReasoning(content: string): { reasoning?: Reasoning; rest: 
         return { reasoning: build(title?.value, main?.value ?? "", just?.value, stepsField(after)), rest: text, complete: Boolean(main?.closed && (!just || just.closed)) };
     }
     return { rest: text, complete: true };
+}
+
+/**
+ * Like splitReasoning, for a reply that has finished arriving. When the agent
+ * never closed its <reasoning> tag, the answer is still inside it: keep the
+ * steps and the first sentences as reasoning and show the rest as the answer.
+ */
+export function splitReasoningFinal(content: string): { reasoning?: Reasoning; rest: string; complete: boolean } {
+    const split = splitReasoning(content);
+    if (split.complete) return split;
+    const tag = /^\s*<reasoning\b([^>]*)>([\s\S]*)$/i.exec(String(content ?? ""));
+    if (!tag) return { ...split, rest: split.rest || String(content ?? ""), complete: true };
+    const title = /title\s*=\s*"([^"]*)"/i.exec(tag[1])?.[1];
+    const lines = tag[2].replace(/\r\n/g, "\n").split("\n");
+    const steps: string[] = [];
+    while (lines.length && (/^\s*\d+[.)]\s+\S/.test(lines[0]) || !lines[0].trim())) {
+        const line = lines.shift()!;
+        if (line.trim()) steps.push(line.trim());
+    }
+    let body = lines.join("\n").trim();
+    let text = "";
+    // Reasoning is at most two sentences, and never a table, list or heading.
+    const block = /\n\s*\n|\n\s*[|#>*-]|\s\|\s*[-:|]|\s\|\s/.exec(body);
+    const head = block ? body.slice(0, block.index) : body;
+    const sentences = head.match(/[^.!?]+[.!?]+(?:\s+|$)/g) ?? [];
+    text = sentences.slice(0, 2).join("").trim();
+    if (!text || text.length > head.length) text = head.trim();
+    body = body.slice(body.indexOf(text) + text.length).trim();
+    // Rebuild a markdown table that was flattened onto one line.
+    if (/^\|.*\|\s*\|/.test(body) && !body.includes("\n")) body = body.replace(/\|\s+\|/g, "|\n|");
+    return { reasoning: build(title, [...steps, text].join("\n")), rest: body, complete: true };
 }
 
 function field(src: string, key: string) {
@@ -618,6 +693,7 @@ function cellText(v: unknown): string {
  * records) instead of an A2UI envelope: turns them into a KeyValue or a
  * DataTable so raw JSON is never shown. Returns null for anything else.
  */
+
 export function dataToEnvelope(content: string, title?: string): A2UIEnvelope | null {
     const text = stripFence(String(content ?? "").replace(/^\s*API\s*Name\s*:.*$/gim, "").trim());
     if (!/^[[{]/.test(text) || text.length > 200_000) return null;

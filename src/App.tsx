@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "./config";
 import {
     Component,
     createContext,
@@ -33,7 +34,7 @@ import { luveloA2uiCatalog } from "./a2ui/catalog";
 import A2UISkeleton from "./a2ui/A2UISkeleton";
 import A2UIMessage, { readA2UIEnvelope, type A2UIEnvelope } from "./a2ui/A2UIMessage";
 import { dataToEnvelope, looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
-import { ReasoningPanel, splitReasoning, type Reasoning } from "./a2ui/reasoning";
+import { ReasoningPanel, splitReasoning, splitReasoningFinal, type Reasoning } from "./a2ui/reasoning";
 import { liveSteps } from "./a2ui/liveSteps";
 import ClinicalContext from "./ClinicalContext";
 import { useClinicalContext } from "./useClinicalContext";
@@ -157,7 +158,7 @@ function fallbackReasoning(body: string, isLocalReply: boolean): Reasoning {
     if (kind === "diagnosis") return { title: "Reviewing the clinical picture", text: "I reviewed the clinical description and prepared the most likely diagnoses for your review.", justification: "Listing the likely diagnoses with matching and missing symptoms helps you decide what to check next." };
     if (kind === "attachment") return { title: "Reviewing the attached file", text: "I read the attached file and summarised the clinically relevant findings.", justification: "Pulling out the key findings saves you reading the whole document." };
     if (kind === "followupquestions") return { title: "Gathering more details", text: "I need a little more information to narrow this down, so I prepared a few follow-up questions.", justification: "Your answers will make the next result more accurate." };
-    if (kind === "medicalquestion") return { title: "Answering a medical question", text: "I answered your question from general medical knowledge and kept it short.", justification: "A short, direct answer is easiest to use during care." };
+    if (kind === "medicalquestion") return { title: "Answering a medical question", text: "I looked up your question in the clinical reference and kept the answer short.", justification: "A short, direct answer is easiest to use during care." };
     if (kind === "hypothesis") return { title: "Exploring a possible condition", text: "I looked more closely at the condition you selected and summarised what supports or argues against it.", justification: "Weighing the evidence for one condition helps confirm or rule it out." };
     return { title: "Answering your message", text: "I read your message and prepared a reply.", justification: "This answers what you asked as directly as possible." };
 }
@@ -512,7 +513,8 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
             return;
         }
 
-        const split = isLocalReply ? null : splitReasoning(message.content);
+        const finished = !(isRunning && index > lastUserIndex);
+        const split = isLocalReply ? null : finished ? splitReasoningFinal(message.content) : splitReasoning(message.content);
         const body = split ? split.rest : message.content;
         const isLatest = index > lastUserIndex && index === messages.length - 1;
         if (isRunning && index > lastUserIndex && !isLocalReply) liveIds.current.add(message.id);
@@ -617,11 +619,25 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
     useEffect(() => {
         if (!latestResponseId || latestResponseId === lastVisibleResponse.current) return;
         lastVisibleResponse.current = latestResponseId;
+        // Pin the top of the new reply (its reasoning header, if any) and stop following the bottom.
+        followBottom.current = false;
+        const element = scrollRef.current;
+        if (element) {
+            const row = element.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(latestResponseId)}-reasoning"]`)
+                ?? element.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(latestResponseId)}"]`);
+            if (row) element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top - 8;
+        }
+        updateScrollButton();
+    }, [latestResponseId, updateScrollButton]);
+
+    // A new question follows the bottom again until its reply arrives.
+    const lastUserId = lastUserIndex >= 0 ? messages[lastUserIndex].id : undefined;
+    useEffect(() => {
+        if (!lastUserId) return;
         followBottom.current = true;
         const element = scrollRef.current;
         if (element) element.scrollTop = element.scrollHeight;
-        updateScrollButton();
-    }, [latestResponseId, updateScrollButton]);
+    }, [lastUserId]);
 
     return (
         <div className="luvelo-transcript-frame">
@@ -639,7 +655,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         >
             <div className="luvelo-transcript-stack" style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%", minWidth: 0 }}>
                 {rows.map(row => (
-                    <div key={row.key} style={{ display: "flow-root", flex: "0 0 auto", width: "100%", minWidth: 0, position: "relative" }}>
+                    <div key={row.key} data-row-key={row.key} style={{ display: "flow-root", flex: "0 0 auto", width: "100%", minWidth: 0, position: "relative" }}>
                         {row.kind === "diagnosis" ? (
                             <DiagnosisResults content={row.content} originalDescription={row.originalDescription} onSubmitClinical={submitClinical} onHypothesisRequest={requestHypothesis} />
                         ) : row.kind === "medical" ? (
@@ -793,12 +809,20 @@ function LuveloChat({
             const replies = agent.messages.filter(message =>
                 !existingIds.has(message.id) && message.role === "assistant"
             );
-            const text = replies.map(message => typeof message.content === "string" ? message.content : "")
+            const raw = replies.map(message => typeof message.content === "string" ? message.content : "")
                 .filter(value => value.trim());
+            // Lift the reasoning block off each reply so the hypothesis payload parses;
+            // the first reasoning found is passed back ahead of the answer.
+            const parts = raw.map(value => splitReasoningFinal(value));
+            const reasoning = parts.find(part => part.reasoning)?.reasoning;
+            const text = parts.map(part => part.rest).filter(value => value.trim());
             const marked = text.filter(value => getDisplayResponse(value).apiName === "hypothesis");
             const response = marked.length ? marked.map(value => getDisplayResponse(value).cleanContent).join("\n\n") : text[text.length - 1];
+            // If the whole answer landed inside the reasoning block, show that text instead of failing.
+            if (!response?.trim() && reasoning?.text?.trim()) return reasoning.text.trim();
             if (!response?.trim()) throw new Error("No hypothesis response received.");
-            return getDisplayResponse(response).cleanContent;
+            const body = getDisplayResponse(response).cleanContent;
+            return reasoning ? `<reasoning title="${(reasoning.title ?? "").replace(/"/g, "'")}">${reasoning.text}</reasoning>\n${body}` : body;
         } finally {
             submittingRef.current = false;
         }
@@ -970,9 +994,9 @@ function LuveloChat({
                         input={LuveloChatInput}
                         attachments={{
                             enabled: true,
-                            accept: ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt",
-                            maxSize: 20 * 1024 * 1024,
-                            maxConcurrentUploads: 1,
+                            accept: APP_CONFIG.attachments.accept,
+                            maxSize: APP_CONFIG.attachments.maxSizeBytes,
+                            maxConcurrentUploads: APP_CONFIG.attachments.maxConcurrentUploads,
                             onUpload: async (file) => {
                                 setAttachmentError("");
                                 const base64 = await fileToBase64(file);
@@ -1093,6 +1117,25 @@ export interface AppProps {
     hideHeader?: boolean;
 }
 
+
+/** Front-end check of the screen data against the Health ID; the agent re-verifies it. */
+function checkContextData(data: unknown, healthId: string): { status: string; dataHealthIds: string[] } {
+    if (!data || typeof data !== "object" || !Object.keys(data as object).length) return { status: "no_data", dataHealthIds: [] };
+    const ids = new Set<string>();
+    const walk = (value: unknown, depth: number) => {
+        if (!value || typeof value !== "object" || depth > 6) return;
+        for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+            if (/^health_?id$/i.test(key) && inner !== null && inner !== undefined && String(inner).trim()) ids.add(String(inner).trim());
+            else walk(inner, depth + 1);
+        }
+    };
+    walk(data, 0);
+    const dataHealthIds = [...ids];
+    if (!healthId) return { status: "no_health_id", dataHealthIds };
+    if (!dataHealthIds.length) return { status: "no_health_id_in_data", dataHealthIds };
+    return { status: dataHealthIds.every(id => id === healthId) ? "match" : "mismatch", dataHealthIds };
+}
+
 export default function App({
     patientHealthId = "",
     mode = "embedded",
@@ -1119,7 +1162,8 @@ export default function App({
         // The agent only reads the message text, so the screen context must
         // travel inside it. Always send [APPLICATION_CONTEXT]; add the patient
         // block whenever a Health ID is known (mount arg, setHealthId or setContext).
-        const ctx = applicationContext as unknown as Record<string, unknown>;
+        // Read the live window value at send time so a late OnAfterFetch update is never missed.
+        const ctx = (window.LuveloClinicalContext ?? applicationContext) as unknown as Record<string, unknown>;
         const healthId =
             screenPatientHealthId ||
             String(ctx?.patientHealthId ?? "").trim();
@@ -1133,6 +1177,7 @@ export default function App({
                 activeTab: ctx?.activeTab ?? "",
                 PatientHealthId: healthId || null,
                 data: ctx?.data ?? {},
+                dataCheck: checkContextData(ctx?.data, healthId),
             }) +
             "[/APPLICATION_CONTEXT]\n";
         const patientBlock = healthId

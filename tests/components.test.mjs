@@ -14,6 +14,7 @@ const SAMPLES = {
     DonutChart: { data: [{ label: "Completed", value: "72%" }, { label: "Open", value: 28 }] },
     BarChart: { data: [{ label: "Jan", value: "35" }, { label: "Feb", value: 50 }] },
     ColumnChart: { data: [{ label: "Q1", value: 30 }, { label: "Q2", value: "40" }] },
+    MultiSeriesChart: { type: "combo", categories: ["Jan", "Feb", "Mar"], series: [{ name: "2024", values: [10, "12", 9] }, { name: "2025", values: [14, 11, "15"], type: "line" }] },
     LineChart: { data: [{ label: "Jan", value: "20" }, { label: "Feb", value: 40 }] },
     AreaChart: { data: [{ label: "Jan", value: 20 }, { label: "Feb", value: "45.5" }] },
     Heatmap: { rows: ["Mon", "Tue"], columns: ["12 AM", "2 AM"], values: [[1, "3"], [0, 5]] },
@@ -74,4 +75,20 @@ test("missing required fields are filled so the reply still renders", () => {
         assert.ok(env, `${name}: envelope rejected`);
         for (const c of env.operations[1].updateComponents.components) assert.equal(validateComponent(c), null, `${name}: ${validateComponent(c)}`);
     }
+});
+
+test("a bar/line chart holding several series becomes a MultiSeriesChart", () => {
+    const wide = readA2UIEnvelope(envelope("BarChart", { title: "Visits", data: [{ label: "Jan", "2024": 12, "2025": "14" }, { label: "Feb", "2024": 15, "2025": 11 }] }));
+    const a = wide.operations[1].updateComponents.components[0];
+    assert.equal(a.component, "MultiSeriesChart");
+    assert.equal(a.type, "bar");
+    assert.deepEqual(a.categories, ["Jan", "Feb"]);
+    assert.deepEqual(a.series.map((s) => s.name), ["2024", "2025"]);
+    assert.equal(validateComponent(a), null);
+    const ds = readA2UIEnvelope(envelope("LineChart", { labels: ["Jan", "Feb"], datasets: [{ label: "Systolic", data: [130, 128] }, { label: "Diastolic", data: [85, 82] }], data: [] }));
+    const b = ds.operations[1].updateComponents.components[0];
+    assert.equal(b.component, "MultiSeriesChart");
+    assert.equal(b.type, "line");
+    const single = readA2UIEnvelope(envelope("BarChart", { data: [{ label: "Jan", value: 3 }, { label: "Feb", value: 5 }] }));
+    assert.equal(single.operations[1].updateComponents.components[0].component, "BarChart");
 });

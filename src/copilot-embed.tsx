@@ -5,10 +5,11 @@ import {
     type ClinicalApplicationContext,
 } from "./ClinicalContext.types";
 import ContractValidation from "./components/ContractValidation";
+import { APP_CONFIG } from "./config";
 
 export type MountOptions = Omit<AppProps, "patientHealthId">;
 
-const DEFAULT_CONTAINER_ID = "b1-body";
+const DEFAULT_CONTAINER_ID = APP_CONFIG.ui.containerId;
 interface MountedRoot {
     container: HTMLElement;
     root: Root;
@@ -183,17 +184,49 @@ export function unmountValidation(containerId: string) {
 
 // Push or update OutSystems clinical context into the mounted widget
 
-export function setContext(
-    context: Partial<ClinicalApplicationContext> & {
-        data?: Record<string, unknown>;
+/** Parses a value O11 may send serialized (JSONSerialize output); leaves non-JSON text as is. */
+function parseSerialized(value: unknown): unknown {
+    if (typeof value !== "string") return value;
+    const text = value.trim();
+    if (!/^[[{]/.test(text)) return value;
+    try {
+        return JSON.parse(text);
+    } catch {
+        console.warn("[Luvelo] Ignored context value that is not valid JSON.");
+        return undefined;
     }
+}
+
+/** Accepts the data object, or a serialized string of it, and parses any serialized member values. */
+function normalizeContextData(data: unknown): Record<string, unknown> {
+    const parsed = parseSerialized(data);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        const next = parseSerialized(value);
+        if (next !== undefined) out[key] = next;
+    }
+    return out;
+}
+
+// Push or update OutSystems clinical context into the mounted widget.
+// Call it from the screen's OnAfterFetch (after the Health ID is fetched); the whole
+// context, its data, or each data member may be passed serialized (JSONSerialize).
+export function setContext(
+    context:
+        | string
+        | (Partial<ClinicalApplicationContext> & { data?: Record<string, unknown> | string })
 ) {
+    const input = (parseSerialized(context) ?? {}) as Partial<ClinicalApplicationContext> & {
+        data?: unknown;
+    };
+    const healthId = input.patientHealthId?.toString().trim() || currentHealthId;
+    if (healthId) currentHealthId = healthId;
     const nextContext: ClinicalApplicationContext = {
         ...DEFAULT_CLINICAL_CONTEXT,
-        ...context,
-        patientHealthId:
-            context.patientHealthId?.toString().trim() || currentHealthId,
-        data: context.data ?? {},
+        ...input,
+        patientHealthId: healthId,
+        data: normalizeContextData(input.data),
     };
 
     window.LuveloClinicalContext = nextContext;

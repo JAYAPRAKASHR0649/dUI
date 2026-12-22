@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createCatalog } from "@copilotkit/a2ui-renderer";
 import { LUVELO_A2UI_CATALOG_ID, luveloA2uiDefinitions } from "./definitions";
 import { Checklist, IconChip, IconTiles, StatCards, TrendCards, type StatItem, type TrendItem, type CheckItem, type Tile } from "./tiles";
-import { BarChart, BreakdownBars, RadarChart, type RadarSeries, Heatmap, type BreakdownView, LineChart, RadialChart, type Point, type Slice } from "./charts";
+import { BarChart, BreakdownBars, MultiSeriesChart, type MultiSeries, type MultiChartType, RadarChart, type RadarSeries, Heatmap, type BreakdownView, LineChart, RadialChart, type Point, type Slice } from "./charts";
 import { DataGrid, type GridColumn, type GridRow } from "./grid";
 import { DataList, DataTable, NumberedList, PlainList, RecordList } from "./lists";
 import { Alert } from "./feedback";
@@ -191,6 +191,10 @@ export const luveloA2uiCatalog = createCatalog(
         Heatmap: ({ props }) => (
             <Heatmap title={props.title} unit={props.unit} rows={arr<string>(props.rows)}
                 columns={arr<string>(props.columns)} values={arr<number[]>(props.values)} />
+        ),
+        MultiSeriesChart: ({ props }) => (
+            <MultiSeriesChart title={props.title} unit={props.unit} type={props.type as MultiChartType | undefined}
+                categories={arr<string>(props.categories)} series={arr<MultiSeries>(props.series)} />
         ),
         LineChart: ({ props }) => <LineChart title={props.title} unit={props.unit} data={arr<Point>(props.data)} />,
         AreaChart: ({ props }) => <LineChart title={props.title} unit={props.unit} data={arr<Point>(props.data)} area />,

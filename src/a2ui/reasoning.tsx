@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Reasoning } from "./envelope";
 import { useLiveSteps } from "./liveSteps";
-export { splitReasoning, type Reasoning } from "./envelope";
+export { splitReasoning, splitReasoningFinal, type Reasoning } from "./envelope";
 
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 

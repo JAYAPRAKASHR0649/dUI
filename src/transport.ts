@@ -1,17 +1,15 @@
 export type TransportMode = "cloud";
 
-const env =
-    (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+import { APP_CONFIG } from "./config.ts";
 
-export const COPILOTKIT_CONFIG = {
-    agentId: env.VITE_COPILOTKIT_AGENT_ID?.trim() || "patient-care-agent",
-    publicApiKey:
-        env.VITE_COPILOTKIT_PUBLIC_API_KEY?.trim() ||
-        "ck_pub_2627eeaf86179e3badcbd440ae738e31",
-    cloudUrl:
-        env.VITE_COPILOTKIT_CLOUD_URL?.trim() ||
-        "https://api.cloud.copilotkit.ai/copilotkit/v1",
-} as const;
+// All CopilotKit / agent settings come from .env through src/config.ts.
+export const COPILOTKIT_CONFIG = APP_CONFIG.copilotkit;
+
+const missingEnv = [
+    ["VITE_COPILOTKIT_AGENT_ID", COPILOTKIT_CONFIG.agentId],
+    ["VITE_COPILOTKIT_PUBLIC_API_KEY", COPILOTKIT_CONFIG.publicApiKey],
+    ["VITE_COPILOTKIT_CLOUD_URL", COPILOTKIT_CONFIG.cloudUrl],
+].filter(([, value]) => !value).map(([name]) => name);
 
 export interface TransportConfigInput {
     transport?: string;
@@ -55,7 +53,9 @@ export function resolveTransportConfig(
     const cloudUrl = COPILOTKIT_CONFIG.cloudUrl;
 
     let error: string | null = null;
-    if (input.transport && input.transport !== "cloud") {
+    if (missingEnv.length) {
+        error = `Missing configuration in .env: ${missingEnv.join(", ")}.`;
+    } else if (input.transport && input.transport !== "cloud") {
         error =
             "Direct agent transport is disabled. Only CopilotKit Cloud transport is permitted.";
     } else if (requestedAgentId !== undefined && requestedAgentId === "") {

@@ -1,6 +1,8 @@
 import { useState } from "react";
 
-export const PAGE_SIZE = 10;
+import { APP_CONFIG } from "../config";
+
+export const PAGE_SIZE = APP_CONFIG.ui.pageSize;
 
 /**
  * Splits a list into pages of PAGE_SIZE. `resetKey` (e.g. the search text or sort)

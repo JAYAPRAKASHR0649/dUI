@@ -409,3 +409,124 @@ export function LineChart({ title, unit, data, area }: { title?: string; unit?: 
         </Frame>
     );
 }
+
+export type MultiSeries = { name?: string; values?: unknown[]; color?: string; type?: string };
+export type MultiChartType = "bar" | "stacked" | "line" | "area" | "combo";
+
+/** Brand-red series palette: strong crimson first, then contrasting shades and a neutral slate. */
+const MULTI_COLORS = ["#BE1230", "#F28B9B", "#5E0918", "#E0475F", "#64748B", "#FBC4CD", "#8E0E24", "#94A3B8"];
+
+const toNum = (v: unknown) => {
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(/[^0-9.+-eE]/g, "")) : NaN;
+    return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * Multi-series chart over shared categories: grouped bars, stacked bars, lines, areas,
+ * or a combo (each series picks "bar" or "line"). Click a legend item to hide/show a series;
+ * hover a category to see every series' value.
+ */
+export function MultiSeriesChart({ title, unit, type = "bar", categories, series }: {
+    title?: string; unit?: string; type?: MultiChartType; categories: string[]; series: MultiSeries[];
+}) {
+    const [hidden, setHidden] = useState<Set<number>>(() => new Set());
+    const [hover, setHover] = useState<number | null>(null);
+    const gid = `la-m${useId().replace(/:/g, "")}`;
+    const W = 520, H = 250, L = 48, R = 506, T = 16, B = 206;
+    const cats = categories.length ? categories : (series[0]?.values ?? []).map((_, i) => `${i + 1}`);
+    const all = series.slice(0, 8).map((s, i) => ({
+        name: s.name || `Series ${i + 1}`,
+        color: s.color || MULTI_COLORS[i % MULTI_COLORS.length],
+        kind: type === "combo" ? (s.type === "line" ? "line" : "bar") : type === "line" || type === "area" ? "line" : "bar",
+        values: cats.map((_, ci) => toNum(s.values?.[ci])),
+        i,
+    }));
+    const shown = all.filter((s) => !hidden.has(s.i));
+    const bars = shown.filter((s) => s.kind === "bar");
+    const lines = shown.filter((s) => s.kind === "line");
+    const stacked = type === "stacked";
+    const peaks = cats.map((_, ci) => stacked
+        ? bars.reduce((sum, s) => sum + Math.max(0, s.values[ci]), 0)
+        : Math.max(0, ...shown.map((s) => s.values[ci])));
+    const lows = cats.map((_, ci) => Math.min(0, ...shown.map((s) => s.values[ci])));
+    const step = niceStep((Math.max(...peaks, 0) - Math.min(...lows, 0) || 1) / 4);
+    const top = Math.ceil((Math.max(...peaks, 0) || step) / step) * step;
+    const bottom = Math.floor(Math.min(...lows, 0) / step) * step;
+    const span = top - bottom || 1;
+    const y = (v: number) => B - ((v - bottom) / span) * (B - T);
+    const band = (R - L) / Math.max(cats.length, 1);
+    const cx = (ci: number) => L + band * ci + band / 2;
+    const groupW = band * 0.72;
+    const barW = stacked || !bars.length ? groupW : groupW / bars.length;
+    const ticks = Array.from({ length: Math.round(span / step) + 1 }, (_, k) => bottom + k * step);
+    const every = Math.max(1, Math.ceil(cats.length / 8));
+    const toggle = (i: number) => setHidden((prev) => {
+        const next = new Set(prev);
+        if (next.has(i)) next.delete(i); else if (all.length - next.size > 1) next.add(i);
+        return next;
+    });
+    return (
+        <Frame title={title}>
+            <div className="la-chart la-ms">
+                <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={title || "Multi-series chart"} onMouseLeave={() => setHover(null)}>
+                    <defs>
+                        {lines.map((s) => (
+                            <linearGradient key={s.i} id={`${gid}-${s.i}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stopColor={s.color} stopOpacity={type === "area" ? 0.3 : 0} />
+                                <stop offset="1" stopColor={s.color} stopOpacity="0" />
+                            </linearGradient>
+                        ))}
+                    </defs>
+                    {ticks.map((t) => (
+                        <g key={t}>
+                            <line x1={L} x2={R} y1={y(t)} y2={y(t)} className={t === 0 ? "la-ms-zero" : "la-grid"} />
+                            <text x={L - 6} y={y(t) + 3} textAnchor="end" className="la-axis">{compact(t)}</text>
+                        </g>
+                    ))}
+                    {hover !== null ? <rect x={L + band * hover} y={T} width={band} height={B - T} className="la-ms-hover" /> : null}
+                    {cats.map((_, ci) => {
+                        let base = 0;
+                        return bars.map((s, bi) => {
+                            const v = s.values[ci];
+                            const x = stacked ? cx(ci) - groupW / 2 : cx(ci) - groupW / 2 + bi * barW;
+                            const y0 = stacked ? y(base + Math.max(0, v)) : y(Math.max(0, v));
+                            const h = stacked ? y(base) - y(base + Math.max(0, v)) : Math.abs(y(v) - y(0));
+                            if (stacked) base += Math.max(0, v);
+                            return <rect key={`${ci}-${s.i}`} x={x + 1} y={stacked ? y0 : v >= 0 ? y(v) : y(0)} width={Math.max(barW - 2, 1)} height={Math.max(h, 0)}
+                                rx={stacked ? 0 : 3} fill={s.color} className={`la-ms-bar${hover !== null && hover !== ci ? " la-dim" : ""}`} style={{ ["--i" as string]: ci }} />;
+                        });
+                    })}
+                    {lines.map((s) => {
+                        const geo = s.values.map((v, ci) => ({ x: cx(ci), y: y(v) }));
+                        const path = smooth(geo);
+                        return (
+                            <g key={s.i}>
+                                {type === "area" && geo.length > 1 ? <path d={`${path} L${geo[geo.length - 1].x},${y(Math.max(bottom, 0))} L${geo[0].x},${y(Math.max(bottom, 0))} Z`} fill={`url(#${gid}-${s.i})`} /> : null}
+                                <path d={path} fill="none" stroke={s.color} strokeWidth={2.4} strokeLinecap="round" className="la-ms-line" pathLength={1} />
+                                {geo.map((g, ci) => <circle key={ci} cx={g.x} cy={g.y} r={hover === ci ? 5 : 3} fill="#fff" stroke={s.color} strokeWidth={2} />)}
+                            </g>
+                        );
+                    })}
+                    {cats.map((_, ci) => <rect key={`h${ci}`} x={L + band * ci} y={T} width={band} height={B - T + 20} fill="transparent"
+                        onMouseEnter={() => setHover(ci)} onFocus={() => setHover(ci)} tabIndex={0} aria-label={`${cats[ci]}: ${shown.map((s) => `${s.name} ${fmt(s.values[ci], unit)}`).join(", ")}`} />)}
+                    {cats.map((c, ci) => ci % every === 0 ? <text key={`l${ci}`} x={cx(ci)} y={H - 22} textAnchor="middle" className="la-axis">{c}</text> : null)}
+                </svg>
+                {hover !== null ? (
+                    <div className="la-ms-tip" style={{ left: `${Math.min(80, Math.max(20, (cx(hover) / W) * 100))}%` }}>
+                        <b>{cats[hover]}</b>
+                        {shown.map((s) => <span key={s.i}><i style={{ background: s.color }} />{s.name}<em>{fmt(s.values[hover], unit)}</em></span>)}
+                        {stacked && bars.length > 1 ? <span className="la-ms-total">Total<em>{fmt(peaks[hover], unit)}</em></span> : null}
+                    </div>
+                ) : null}
+                <div className="la-ms-legend">
+                    {all.map((s) => (
+                        <button key={s.i} type="button" className={hidden.has(s.i) ? "la-off" : undefined} onClick={() => toggle(s.i)} aria-pressed={!hidden.has(s.i)}>
+                            <i className={s.kind === "line" ? "la-ms-key-line" : undefined} style={{ background: s.color }} />{s.name}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {unit ? <div className="la-sub la-unit">Values in {unit}</div> : null}
+        </Frame>
+    );
+}

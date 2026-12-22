@@ -212,6 +212,21 @@ export const luveloA2uiDefinitions = {
             values: z.array(z.array(z.number())).describe("One array per row, one number per column, values >= 0"),
         }),
     },
+    MultiSeriesChart: {
+        description: "Multi-series chart comparing 2-8 series over the same categories (e.g. visits per month for 2024 vs 2025, or systolic vs diastolic BP over time). type: bar (grouped bars), stacked (stacked bars), line, area, or combo (each series sets type bar or line). Click the legend to hide/show a series; hover a category to see all values.",
+        props: z.object({
+            title: z.string().optional(),
+            unit: z.string().optional(),
+            type: z.enum(["bar", "stacked", "line", "area", "combo"]).optional().describe("Defaults to bar"),
+            categories: z.array(z.string()).describe("X-axis labels in order, 1-24"),
+            series: z.array(z.object({
+                name: z.string().optional(),
+                values: z.array(z.number()).describe("One number per category, same order"),
+                color: z.string().optional(),
+                type: z.enum(["bar", "line"]).optional().describe("Only for type combo"),
+            })).describe("1-8 series"),
+        }),
+    },
     LineChart: {
         description: "Line graph of a value changing over time or ordered categories (trends).",
         props: z.object({

@@ -24,7 +24,7 @@ export function buildHypothesisRequest(
 /** Extracts display content and detects diagnosis/attachment API markers without mutating agent history. */
 export function parseAgentResponse(content: string) {
     const text = String(content || "").replace(/\r\n/g, "\n");
-    const marker = /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?API[ \t]*Name(?:\*\*)?[ \t]*:[ \t]*(?:\*\*)?(Diagnosis|Attachment|MedicalQuestion|FollowUpQuestions|Hypothesis)(?:\*\*)?[ \t]*$/gim;
+    const marker = /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?API[ \t]*Name(?:\*\*)?[ \t]*:[ \t]*(?:\*\*)?(Diagnosis|Attachment|MedicalQuestion|FollowUpQuestions|Hypothesis)(?:\*\*)?[ \t.]*$/gim;
     const matches = [...text.matchAll(marker)];
     const apiName = matches[0]?.[1].toLowerCase() || "";
     return {

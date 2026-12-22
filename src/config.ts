@@ -1,0 +1,29 @@
+// Single source for every front-end setting. Values come from .env (VITE_*),
+// baked into copilotkit.js by Vite at build time; Node tests load the same file via --env-file.
+const env: Record<string, string | undefined> =
+    (import.meta as { env?: Record<string, string | undefined> }).env ??
+    (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ??
+    {};
+
+const text = (name: string, fallback = "") => env[name]?.trim() || fallback;
+const num = (name: string, fallback: number) => {
+    const value = Number(env[name]);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
+export const APP_CONFIG = {
+    copilotkit: {
+        cloudUrl: text("VITE_COPILOTKIT_CLOUD_URL"),
+        agentId: text("VITE_COPILOTKIT_AGENT_ID"),
+        publicApiKey: text("VITE_COPILOTKIT_PUBLIC_API_KEY"),
+    },
+    attachments: {
+        accept: text("VITE_ATTACHMENT_ACCEPT", ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt"),
+        maxSizeBytes: num("VITE_ATTACHMENT_MAX_SIZE_MB", 20) * 1024 * 1024,
+        maxConcurrentUploads: num("VITE_ATTACHMENT_MAX_CONCURRENT", 1),
+    },
+    ui: {
+        pageSize: num("VITE_TABLE_PAGE_SIZE", 10),
+        containerId: text("VITE_EMBED_CONTAINER_ID", "b1-body"),
+    },
+} as const;

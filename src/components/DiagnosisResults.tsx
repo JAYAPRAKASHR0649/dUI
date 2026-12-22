@@ -5,6 +5,7 @@ import {
   parseHypothesisPayload,
   stripHypothesisMarker,
 } from "./diagnosisParsers";
+import { ReasoningPanel, splitReasoningFinal } from "../a2ui/reasoning";
 import "./DiagnosisResults.css";
 
 type HypothesisRequestHandler = (requestText: string) => Promise<string>;
@@ -305,15 +306,27 @@ function parseResponse(content: string): ParsedResponse {
     }
 
     const parsed = parseDiagnosisBody(body);
+    const title = splitDiagnosisTitle(cleanText(match[2]));
     diagnoses.push({
       number: Number(match[1]),
-      name: cleanText(match[2]),
-      description: parsed.description,
+      name: title.name,
+      description: title.description ? [title.description, ...parsed.description] : parsed.description,
       sections: parsed.sections
     });
   }
 
   return { introduction, diagnoses, conclusion };
+}
+
+/** Splits a one-line "Disease name: description" (or " - " / " – ") title into name and description. */
+export function splitDiagnosisTitle(title: string): { name: string; description: string } {
+  const text = title.trim();
+  const match = /^(.{2,120}?)(?:\s*:\s+|\s+[-–—]\s+)(.{12,})$/.exec(text);
+  if (!match) return { name: text, description: "" };
+  const name = match[1].replace(/[*_]+/g, "").trim();
+  // A real disease name is short and has no sentence punctuation.
+  if (name.split(/\s+/).length > 10 || /[.;]/.test(name)) return { name: text, description: "" };
+  return { name, description: match[2].trim() };
 }
 
 // ==========================================
@@ -561,6 +574,17 @@ function HypothesisResponse({ response }: { response: string }) {
   );
 }
 
+/** The hypothesis answer, preceded by the reasoning the agent gave for it. */
+function HypothesisResult({ response }: { response: string }) {
+  const split = splitReasoningFinal(response);
+  return (
+    <>
+      {split.reasoning && <ReasoningPanel reasoning={split.reasoning} />}
+      <HypothesisResponse response={split.rest} />
+    </>
+  );
+}
+
 function DiagnosisCard({
   diagnosis,
   index,
@@ -728,7 +752,7 @@ function DiagnosisCard({
             ) : error ? (
               <p role="alert" className="luvelo-hypothesis-error" style={{ color: "#c81935" }}>{error}</p>
             ) : result ? (
-              <HypothesisResponse response={result} />
+              <HypothesisResult response={result} />
             ) : null}
           </div>
         )}
