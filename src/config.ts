@@ -26,6 +26,15 @@ export const APP_CONFIG = {
         transcriptionUrl: text("VITE_SPEECH_TRANSCRIBE_URL", "https://dev.luvelo.org/CloneOfOutpatient_2112/rest/SpeechToTextAPI/Transcribe"),
         timeoutMs: num("VITE_SPEECH_TIMEOUT_SECONDS", 60) * 1000,
     },
+    dxgpt: {
+        negotiateUrl: text("VITE_DXGPT_NEGOTIATE_URL", "https://dev.luvelo.org/DxGpt_IS/rest/WebSocket/NegotiateWebSocket"),
+        tokenUrl: text("VITE_DXGPT_TOKEN_URL", "https://dev.luvelo.org/Api/rest/Auth/Token"),
+        clientId: text("VITE_DXGPT_CLIENT_ID"),
+        clientSecret: text("VITE_DXGPT_CLIENT_SECRET"),
+        socketHosts: text("VITE_DXGPT_SOCKET_HOSTS", "dxgpt.webpubsub.azure.com"),
+        connectTimeoutMs: num("VITE_DXGPT_CONNECT_TIMEOUT_SECONDS", 30) * 1000,
+        resultTimeoutMs: num("VITE_DXGPT_RESULT_TIMEOUT_SECONDS", 300) * 1000,
+    },
     ui: {
         pageSize: num("VITE_TABLE_PAGE_SIZE", 10),
         containerId: text("VITE_EMBED_CONTAINER_ID", "b1-body"),
