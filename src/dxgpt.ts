@@ -24,23 +24,6 @@ export interface DxgptConnection {
     close: () => void;
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_FRAME_CHARS = 2_000_000;
-const MAX_DESCRIPTION_CHARS = 5_000;
-
-function isHttpsUrl(value: string): boolean {
-    try {
-        return new URL(value).protocol === "https:";
-    } catch {
-        return false;
-    }
-}
-
-function isAllowedSocketHost(host: string): boolean {
-    const allowed = APP_CONFIG.dxgpt.socketHosts.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
-    return allowed.includes(host.toLowerCase());
-}
-
 function parseJSON(value: unknown): unknown {
     if (typeof value !== "string") return value;
     try {
@@ -62,7 +45,7 @@ export function parseDxgptEvent(raw: unknown): DxgptEvent {
     const status = String(message.status ?? "").toLowerCase();
     const data = asObject(parseJSON(message.data));
     const rawDescription = data.description ?? message.description;
-    const description = typeof rawDescription === "string" && rawDescription.trim() ? rawDescription.trim().slice(0, MAX_DESCRIPTION_CHARS) : undefined;
+    const description = typeof rawDescription === "string" && rawDescription.trim() ? rawDescription.trim() : undefined;
     const withDescription = <T extends object>(event: T): T => (description ? { ...event, description } : event);
     if (type === "progress") {
         const pct = message.percentage;
@@ -99,20 +82,12 @@ interface TokenResponse {
 }
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
-let pendingToken: Promise<string> | null = null;
 
 /** API token for the negotiate call; reused until a minute before it expires. */
 async function getApiToken(forceNew = false): Promise<string> {
-    const { clientId, clientSecret } = APP_CONFIG.dxgpt;
+    const { tokenUrl, clientId, clientSecret, connectTimeoutMs } = APP_CONFIG.dxgpt;
     if (!clientId || !clientSecret) return "";
     if (!forceNew && cachedToken && cachedToken.expiresAt - 60_000 > Date.now()) return cachedToken.value;
-    if (!pendingToken) pendingToken = requestApiToken().finally(() => { pendingToken = null; });
-    return pendingToken;
-}
-
-async function requestApiToken(): Promise<string> {
-    const { tokenUrl, clientId, clientSecret, connectTimeoutMs } = APP_CONFIG.dxgpt;
-    if (!isHttpsUrl(tokenUrl)) throw new Error("Authentication failed");
     const response = await fetch(tokenUrl, {
         method: "POST",
         credentials: "omit",
@@ -122,7 +97,7 @@ async function requestApiToken(): Promise<string> {
     });
     if (!response.ok) throw new Error("Authentication failed: " + response.status);
     const token = (await response.json()) as TokenResponse;
-    if (typeof token.AccessToken !== "string" || !token.AccessToken.trim()) throw new Error("Authentication failed");
+    if (!token.AccessToken) throw new Error("Authentication failed");
     const expiresAt = Date.parse(token.ExpiryOn ?? "");
     cachedToken = { value: token.AccessToken, expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 10 * 60_000 };
     return token.AccessToken;
@@ -130,7 +105,6 @@ async function requestApiToken(): Promise<string> {
 
 async function negotiate(providerUUID: string, forceNewToken: boolean): Promise<Response> {
     const { negotiateUrl, connectTimeoutMs } = APP_CONFIG.dxgpt;
-    if (!isHttpsUrl(negotiateUrl)) throw new Error("Negotiation failed");
     const token = await getApiToken(forceNewToken);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.authorization = token;
@@ -146,7 +120,6 @@ async function negotiate(providerUUID: string, forceNewToken: boolean): Promise<
 /** Negotiates and opens the socket. Resolves once connected; events then go to the handlers. */
 export async function openDxgptSocket(providerUUID: string, handlers: DxgptHandlers): Promise<DxgptConnection> {
     const { connectTimeoutMs, resultTimeoutMs } = APP_CONFIG.dxgpt;
-    if (!UUID_PATTERN.test(providerUUID)) throw new Error("Invalid session");
     let response = await negotiate(providerUUID, false);
     if ((response.status === 400 || response.status === 401 || response.status === 403) && cachedToken) {
         cachedToken = null;
@@ -157,7 +130,6 @@ export async function openDxgptSocket(providerUUID: string, handlers: DxgptHandl
     if (!negotiated.IsSuccess || !negotiated.WsUrl) throw new Error("Negotiation failed");
     const url = new URL(negotiated.WsUrl);
     if (url.protocol !== "wss:") throw new Error("Insecure socket URL");
-    if (!isAllowedSocketHost(url.hostname)) throw new Error("Untrusted socket host");
     if (negotiated.AccessToken && !url.searchParams.has("access_token")) url.searchParams.set("access_token", negotiated.AccessToken);
 
     const socket = new WebSocket(url.toString());
@@ -179,9 +151,7 @@ export async function openDxgptSocket(providerUUID: string, handlers: DxgptHandl
 
     socket.onmessage = async (event: MessageEvent) => {
         if (done) return;
-        if (event.data instanceof Blob && event.data.size > MAX_FRAME_CHARS) return;
         const data = event.data instanceof Blob ? await event.data.text() : event.data;
-        if (done || (typeof data === "string" && data.length > MAX_FRAME_CHARS)) return;
         const parsed = parseDxgptEvent(data);
         if (parsed.kind === "progress" || parsed.kind === "ready") {
             if (parsed.description) handlers.onDescription(parsed.description);
