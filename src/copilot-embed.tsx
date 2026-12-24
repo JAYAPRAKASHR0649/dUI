@@ -109,6 +109,10 @@ function renderApp(
             cloudUrl={options.cloudUrl}
             agentHeaders={options.agentHeaders}
             hideHeader={resolvedHideHeader}
+            title={options.title}
+            subtitle={options.subtitle}
+            welcomeTitle={options.welcomeTitle}
+            welcomeSubtitle={options.welcomeSubtitle}
         />
     );
 }

@@ -747,12 +747,20 @@ function LuveloChat({
     cloudError,
     clearCloudError,
     hideHeader = false,
+    title,
+    subtitle,
+    welcomeTitle,
+    welcomeSubtitle,
 }: {
     mode?: "embedded" | "floating";
     agentId?: string;
     cloudError: string;
     clearCloudError: () => void;
     hideHeader?: boolean;
+    title?: string;
+    subtitle?: string;
+    welcomeTitle?: string;
+    welcomeSubtitle?: string;
 }) {
     const isEmbedded = mode === "embedded";
     const { patient, hasPatientContext } = useClinicalContext();
@@ -1035,10 +1043,10 @@ function LuveloChat({
                             <LuveloLogo size={30} />
                         </div>
                         <div className="luvelo-brand">
-                            <div className="luvelo-title">Luvelo Genie</div>
+                            <div className="luvelo-title">{title?.trim() || "Luvelo Genie"}</div>
                             <div className="luvelo-subtitle">
                                 <span className="luvelo-status" aria-hidden="true" />
-                                Clinical Assistant
+                                {subtitle?.trim() || "Clinical Assistant"}
                             </div>
                         </div>
                         {hasPatientContext && patient && (
@@ -1104,6 +1112,8 @@ function LuveloChat({
                         labels={{ chatInputPlaceholder: "Ask Luvelo AI anything..." }}
                         welcomeScreen={({ input, suggestionView }) => (
                             <WelcomeScreen
+                                title={welcomeTitle}
+                                subtitle={welcomeSubtitle}
                                 disabled={isProcessing || quickActionRunning || agent.isRunning}
                                 onMedicalHistory={() => {
                                     const target = patient?.displayName ? ` for ${patient.displayName}` : "";
@@ -1204,6 +1214,10 @@ export interface AppProps {
     cloudUrl?: string;
     agentHeaders?: Record<string, string>;
     hideHeader?: boolean;
+    title?: string;
+    subtitle?: string;
+    welcomeTitle?: string;
+    welcomeSubtitle?: string;
 }
 
 
@@ -1234,6 +1248,10 @@ export default function App({
     cloudUrl,
     agentHeaders,
     hideHeader = false,
+    title,
+    subtitle,
+    welcomeTitle,
+    welcomeSubtitle,
 }: AppProps) {
     const screenPatientHealthId = patientHealthId.trim();
     const config = useMemo(
@@ -1380,6 +1398,10 @@ export default function App({
                     cloudError={cloudError}
                     clearCloudError={clearCloudError}
                     hideHeader={hideHeader}
+                    title={title}
+                    subtitle={subtitle}
+                    welcomeTitle={welcomeTitle}
+                    welcomeSubtitle={welcomeSubtitle}
                 />
             </ChatErrorBoundary>
 
