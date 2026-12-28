@@ -21,7 +21,7 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone, mes
     const why = reasoning?.justification ?? "";
     // Reasoning and justification shown as one combined paragraph.
     const full = why ? `${main.trim()} ${why.trim()}`.trim() : main;
-    const instant = !animate || reduceMotion();
+    const instant = !animate || reduceMotion() || (!live && !thinking);
     const [shown, setShown] = useState(instant ? full.length : 0);
     const done = useRef(false);
     const visible = instant ? full.length : Math.min(shown, full.length);
@@ -66,6 +66,10 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone, mes
     }, [busy, animate]);
     const toggle = () => { touched.current = true; setOpen((o) => !o); };
 
+    if (!busy) {
+        return null;
+    }
+
     return (
         <div className={`la-reason${open ? " la-reason-open" : ""}${busy ? " la-reason-busy" : ""}`} aria-live="polite">
             {busy ? <span className="la-reason-bar" aria-hidden="true" /> : null}
@@ -105,4 +109,11 @@ export function ReasoningPanel({ reasoning, thinking, animate, live, onDone, mes
             ) : null}
         </div>
     );
+}
+
+/** "Thought for 13s" shown under a finished reply. */
+export function ReplyTiming({ messageId }: { messageId: string }) {
+    const run = useLiveSteps(messageId, false);
+    if (!run.durationMs) return null;
+    return <div className="la-reason-done">Thought for {Math.max(1, Math.round(run.durationMs / 1000))}s</div>;
 }

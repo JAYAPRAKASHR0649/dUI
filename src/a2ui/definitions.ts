@@ -377,6 +377,7 @@ export const luveloA2uiDefinitions = {
                     value: z.string().optional(),
                     icon: z.string().optional().describe("Icon name (bed, activity, heart, pill, calendar, clock, stethoscope, droplet, food, walk, thermometer, syringe, flask, weight, moon, sun, user, phone, bell, file, hospital, check, mail, location, money, shield, id, alert, box). Omit to pick from the text."),
                     tag: tag.optional().describe("Show the value as a colored badge instead of text"),
+                    note: z.string().optional().describe("Reason or details for an affirmative value (Yes/True), shown as a small paragraph under the row. Only when the data gives one; never for No/False."),
                 })
             ),
         }),

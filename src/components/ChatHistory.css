@@ -1,0 +1,171 @@
+.luvelo-widget .lv-history-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.luvelo-widget .lv-history-toggle:hover,
+.luvelo-widget .lv-history-toggle[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.luvelo-widget .lv-history-toggle:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+.luvelo-widget .lv-history {
+    position: absolute;
+    top: 68px;
+    left: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(270px, 85%);
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border-right: 1px solid #e5e7eb;
+    box-shadow: 4px 0 16px rgba(15, 23, 42, 0.08);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.luvelo-widget.luvelo-no-header .lv-history {
+    top: 0;
+}
+
+.luvelo-widget .lv-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 12px 8px 14px;
+}
+
+.luvelo-widget .lv-history-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.luvelo-widget .lv-history-close,
+.luvelo-widget .lv-history-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.luvelo-widget .lv-history-close {
+    width: 28px;
+    height: 28px;
+}
+
+.luvelo-widget .lv-history-close:hover,
+.luvelo-widget .lv-history-delete:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.luvelo-widget .lv-history-new {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 12px 8px;
+    padding: 8px 10px;
+    border: 1px solid #BE1230;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #BE1230;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.luvelo-widget .lv-history-new:hover:not(:disabled) {
+    background: #fff1f2;
+}
+
+.luvelo-widget .lv-history-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0 6px 10px;
+    list-style: none;
+}
+
+.luvelo-widget .lv-history-item {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+}
+
+.luvelo-widget .lv-history-item:hover,
+.luvelo-widget .lv-history-active {
+    background: #f3f4f6;
+}
+
+.luvelo-widget .lv-history-active .lv-history-name {
+    color: #BE1230;
+}
+
+.luvelo-widget .lv-history-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.luvelo-widget .lv-history-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.luvelo-widget .lv-history-time {
+    font-size: 11px;
+    color: #6b7280;
+}
+
+.luvelo-widget .lv-history-delete {
+    width: 26px;
+    height: 26px;
+    margin-right: 4px;
+    opacity: 0;
+}
+
+.luvelo-widget .lv-history-item:hover .lv-history-delete,
+.luvelo-widget .lv-history-delete:focus-visible {
+    opacity: 1;
+}
+
+.luvelo-widget .lv-history-empty {
+    padding: 12px 8px;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.luvelo-widget .lv-history button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}

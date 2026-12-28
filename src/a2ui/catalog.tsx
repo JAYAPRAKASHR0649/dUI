@@ -107,6 +107,15 @@ function TabsView({ title, tabs, renderChild }: { title?: string; tabs: TabItem[
     );
 }
 
+const AFFIRMATIVE = /^(yes|y|true|positive|present|detected|active)$/i;
+/** The reason under a key-value row: shown only when the value is affirmative (Yes/True). */
+function pairNote(p: { value?: unknown; tag?: { label?: unknown }; note?: unknown; reason?: unknown; details?: unknown; notes?: unknown }): string {
+    const value = String(p.tag?.label ?? p.value ?? "").trim();
+    if (!AFFIRMATIVE.test(value)) return "";
+    const note = [p.note, p.reason, p.details, p.notes].find((v) => typeof v === "string" && v.trim());
+    return note ? String(note).trim() : "";
+}
+
 /** Luvelo A2UI catalog: Card, Accordion, ProgressCircle, Timeline, Pie/Donut/Bar/Line/Area charts, Heatmap, BreakdownBars, IconTiles, RadarChart, Checklist, StatCards, TrendCards, Tabs, Alert, DataGrid, KeyValue, ProgressBar, SearchList, DataTable, SearchTable, List, Data/Simple/Bullet/Numbered lists (+ Column for layout). */
 export const luveloA2uiCatalog = createCatalog(
     luveloA2uiDefinitions,
@@ -227,13 +236,17 @@ export const luveloA2uiCatalog = createCatalog(
             <div className="la-card">
                 {props.title ? <div className="la-title">{props.title}</div> : null}
                 <dl className="la-kvl">
-                    {arr<{ label: string; value?: string; tag?: Tag; icon?: string }>(props.pairs).map((p, i) => (
-                        <div key={i} className="la-kvl-row">
-                            <dt><IconChip icon={p.icon} text={p.label} size={22} className="la-kv-ichip" />{p.label}</dt>
-                            <span className="la-kvl-sep" aria-hidden="true">:</span>
-                            <dd>{p.tag?.label ? <TagPill tag={p.tag} /> : (p.value ?? "")}</dd>
-                        </div>
-                    ))}
+                    {arr<{ label: string; value?: string; tag?: Tag; icon?: string; note?: string }>(props.pairs).map((p, i) => {
+                        const note = pairNote(p);
+                        return (
+                            <div key={i} className="la-kvl-row">
+                                <dt><IconChip icon={p.icon} text={p.label} size={22} className="la-kv-ichip" />{p.label}</dt>
+                                <span className="la-kvl-sep" aria-hidden="true">:</span>
+                                <dd>{p.tag?.label ? <TagPill tag={p.tag} /> : (p.value ?? "")}</dd>
+                                {note ? <div className="la-kvl-note">{note}</div> : null}
+                            </div>
+                        );
+                    })}
                 </dl>
             </div>
         ),

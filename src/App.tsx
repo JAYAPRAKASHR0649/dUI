@@ -34,11 +34,12 @@ import { luveloA2uiCatalog } from "./a2ui/catalog";
 import A2UISkeleton from "./a2ui/A2UISkeleton";
 import A2UIMessage, { readA2UIEnvelope, type A2UIEnvelope } from "./a2ui/A2UIMessage";
 import { dataToEnvelope, looksLikeA2UIEnvelope, readA2UIFallbackText } from "./a2ui/envelope";
-import { ReasoningPanel, splitReasoning, splitReasoningFinal, type Reasoning } from "./a2ui/reasoning";
+import { ReasoningPanel, ReplyTiming, splitReasoning, splitReasoningFinal, type Reasoning } from "./a2ui/reasoning";
 import { liveSteps } from "./a2ui/liveSteps";
 import { useClinicalContext } from "./useClinicalContext";
 import PatientContextCard from "./components/PatientContextCard";
 import WelcomeScreen from "./components/WelcomeScreen";
+import ChatHistorySidebar, { useChatHistory } from "./components/ChatHistory";
 import SpeechToTextButton from "./components/SpeechToTextButton";
 import MedicalQuestionResults from "./components/MedicalQuestionResults";
 import FollowUpQuestions from "./components/FollowUpQuestions";
@@ -480,6 +481,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         | { kind: "medical"; key: string; content: string }
         | { kind: "a2ui"; key: string; envelope: A2UIEnvelope }
         | { kind: "a2ui-loading"; key: string }
+        | { kind: "timing"; key: string; id: string }
         | { kind: "reasoning"; key: string; id: string; reasoning?: Reasoning; thinking: boolean; live: boolean; animate: boolean }
     > = [];
     let pending: ChatMessage[] = [];
@@ -562,11 +564,17 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
             // Hold the answer back until its reasoning has finished typing.
             if (animate) return;
         }
+        const addTiming = () => {
+            if (!reasoning || isLocalReply) return;
+            flush();
+            rows.push({ kind: "timing", key: `${message.id}-timing`, id: message.id });
+        };
 
         const envelope = isLocalReply ? null : readA2UIEnvelope(body);
         if (envelope) {
             flush();
             rows.push({ kind: "a2ui", key: message.id, envelope });
+            addTiming();
             return;
         }
         // Plain data (a JSON object or list) instead of an envelope: show it as a
@@ -579,6 +587,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
             if (dataView) {
                 flush();
                 rows.push({ kind: "a2ui", key: message.id, envelope: dataView });
+                addTiming();
                 return;
             }
         }
@@ -590,6 +599,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
                 rows.push({ kind: "a2ui-loading", key: message.id });
             } else {
                 pending.push({ ...message, content: readA2UIFallbackText(body) });
+                addTiming();
             }
             return;
         }
@@ -618,6 +628,7 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
         } else {
             pending.push({ ...message, content: parsed.cleanContent });
         }
+        addTiming();
     });
     flush();
     // Waiting for the first words of a reply: show the reasoning panel thinking.
@@ -696,6 +707,8 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
                             <MedicalQuestionResults content={row.content} />
                         ) : row.kind === "answers" ? (
                             <FollowUpAnswersBubble content={row.content} />
+                        ) : row.kind === "timing" ? (
+                            <ReplyTiming messageId={row.id} />
                         ) : row.kind === "reasoning" ? (
                             <ReasoningPanel reasoning={row.reasoning} thinking={row.thinking} live={row.live} animate={row.animate} messageId={row.id}
                                 onDone={row.id ? () => markTyped(row.id) : undefined} />
@@ -788,6 +801,8 @@ function LuveloChat({
     useEffect(() => () => dxgptConnection.current?.close(), []);
     const { agent } = useAgent({ agentId });
     const { copilotkit } = useCopilotKit();
+    const history = useChatHistory(agent as never, agentId, patient?.displayName ?? "");
+    const [historyOpen, setHistoryOpen] = useState(false);
     // Live thinking steps for the Reasoning panel, from the agent's run events.
     useEffect(() => {
         const sub = agent.subscribe({
@@ -1039,6 +1054,12 @@ function LuveloChat({
             >
                 {!hideHeader && (
                     <header className="luvelo-header">
+                        {history.available && <button type="button" className="lv-history-toggle" aria-label="Recent chats" title="Recent chats"
+                            aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M4 6h16M4 12h16M4 18h10" />
+                            </svg>
+                        </button>}
                         <div className="luvelo-avatar luvelo-logo" aria-hidden="true">
                             <LuveloLogo size={30} />
                         </div>
@@ -1074,6 +1095,8 @@ function LuveloChat({
                         )}
                     </header>
                 )}
+                <ChatHistorySidebar history={history} open={historyOpen && !hideHeader && history.available}
+                    busy={isProcessing || agent.isRunning} onClose={() => setHistoryOpen(false)} />
                 {patientDrawerVisible && patient && (
                     <PatientContextCard patient={patient} onClose={() => setDrawerPatientKey(null)} />
                 )}
@@ -1087,6 +1110,7 @@ function LuveloChat({
                     }}>
                     <CopilotChat
                         agentId={agentId}
+                        threadId={history.available ? history.threadId : undefined}
                         chatView={CustomChatView}
                         input={LuveloChatInput}
                         attachments={{

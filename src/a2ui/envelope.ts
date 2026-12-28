@@ -453,7 +453,7 @@ export function normalizeComponents(input: Obj[]): Obj[] {
             })) });
             return;
         }
-        if (c.component === "Card" || c.component === "KeyValue") {
+        if (c.component === "Card") {
             const patient = asPatientCard(c);
             if (patient) {
                 out.push(patient);
@@ -468,7 +468,42 @@ export function normalizeComponents(input: Obj[]): Obj[] {
         out.push(c);
     };
     for (const c of input) visit(c);
-    return out;
+    return out.map((c) => formatDatesDeep(c) as Obj);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?(?: ?UTC)?\b/g;
+
+const TIME_ONLY = /\b(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?: ?UTC| ?Z)?(?! ?[AaPp][Mm]\b)(?![\d:])/g;
+
+/** "2025-10-17" -> "Oct 17, 2025"; with a time: "Oct 17, 2025, 08:04 PM". */
+export function formatDateText(text: string): string {
+    if (/^(https?:|data:)/i.test(text)) return text;
+    return text.replace(ISO_DATE, (all, y, mo, d, h, mi) => {
+        const m = Number(mo), day = Number(d);
+        if (m < 1 || m > 12 || day < 1 || day > 31) return all;
+        let out = `${MONTHS[m - 1]} ${day}, ${y}`;
+        if (h !== undefined) {
+            const hour = Number(h);
+            out += `, ${String(hour % 12 || 12).padStart(2, "0")}:${mi} ${hour < 12 ? "AM" : "PM"}`;
+        }
+        return out;
+    }).replace(TIME_ONLY, (all, h, mi) => {
+        const hour = Number(h);
+        if (hour > 23) return all;
+        return `${String(hour % 12 || 12).padStart(2, "0")}:${mi} ${hour < 12 ? "AM" : "PM"}`;
+    });
+}
+
+function formatDatesDeep(v: unknown, key = ""): unknown {
+    if (typeof v === "string") return /^(id|key|url|src|href|avatar|icon|component|child|children)$/i.test(key) ? v : formatDateText(v);
+    if (Array.isArray(v)) return key === "children" ? v : v.map((x) => formatDatesDeep(x));
+    if (v && typeof v === "object") {
+        const o: Obj = {};
+        for (const [k, x] of Object.entries(v as Obj)) o[k] = formatDatesDeep(x, k);
+        return o;
+    }
+    return v;
 }
 
 /** Returns the parsed envelope, or null when the text is not a usable A2UI reply. */
@@ -719,7 +754,21 @@ export function dataToEnvelope(content: string, title?: string): A2UIEnvelope | 
             component = { id: "root", component: "BulletList", title, items: data.map(cellText) };
         }
     } else if (data && typeof data === "object") {
-        const pairs = Object.entries(data as Obj).map(([k, v]) => ({ label: prettyKey(k), value: cellText(v) || "-" }));
+        const entries = Object.entries(data as Obj);
+        const NOTE_KEY = /^(.+?)[\s_-]*(reason|reasons|notes?|details?|comments?|remarks?)$/i;
+        const noteFor = new Map<string, string>();
+        for (const [k, v] of entries) {
+            const m = NOTE_KEY.exec(k);
+            if (m && entries.some(([b]) => b.toLowerCase() === m[1].toLowerCase()) && cellText(v)) noteFor.set(m[1].toLowerCase(), cellText(v));
+        }
+        const pairs = entries
+            .filter(([k]) => { const m = NOTE_KEY.exec(k); return !(m && noteFor.has(m[1].toLowerCase())); })
+            .map(([k, v]) => {
+                const pair: Obj = { label: prettyKey(k), value: cellText(v) || "-" };
+                const note = noteFor.get(k.toLowerCase());
+                if (note) pair.note = note;
+                return pair;
+            });
         if (pairs.length) component = { id: "root", component: "KeyValue", title, pairs };
     }
     if (!component) return null;

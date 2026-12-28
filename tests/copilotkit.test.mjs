@@ -376,11 +376,9 @@ test("patient details get an avatar card by default", async () => {
     assert.equal(a.title, "John Smith");
     assert.equal(a.subtitle, "Patient Details");
     assert.deepEqual(a.rows, [{ label: "Age", value: "54" }]);
-    // KeyValue patient details -> Card with photo avatar
-    const b = wrap({ id: "root", component: "KeyValue", title: "Patient", pairs: [{ label: "Patient Name", value: "Ann Lee" }, { label: "Gender", value: "F" }, { label: "Photo URL", value: "https://x/p.jpg" }] });
-    assert.equal(b.component, "Card");
-    assert.equal(b.avatar, "https://x/p.jpg");
-    assert.deepEqual(b.rows, [{ label: "Gender", value: "F" }]);
+    // KeyValue patient details stay a key-value card
+    const b = wrap({ id: "root", component: "KeyValue", title: "Patient", pairs: [{ label: "Patient Name", value: "Ann Lee" }, { label: "Gender", value: "F" }] });
+    assert.equal(b.component, "KeyValue");
     // Card titled with the name already -> initials avatar
     const c = wrap({ id: "root", component: "Card", title: "John Smith", rows: [{ label: "DOB", value: "1970-01-01" }] });
     assert.equal(c.avatar, "initials");
