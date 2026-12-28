@@ -825,3 +825,4 @@ select.la-dg-filter { padding-right: 4px; cursor: pointer; }
 
 .la-reason-done { font-size: 12px; color: #6b7280; margin: 2px 0 6px; }
 .la-kvl-note { grid-column: 1 / -1; margin: -3px 0 2px; font-size: 11px; line-height: 1.45; color: #6b7280; font-weight: 400; }
+.la-kvl-summary { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 13px; line-height: 1.55; color: #374151; font-weight: 400; }

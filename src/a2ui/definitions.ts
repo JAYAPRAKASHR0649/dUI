@@ -380,6 +380,7 @@ export const luveloA2uiDefinitions = {
                     note: z.string().optional().describe("Reason or details for an affirmative value (Yes/True), shown as a small paragraph under the row. Only when the data gives one; never for No/False."),
                 })
             ),
+            summary: z.string().optional().describe("Short plain-text clinical summary shown under the pairs, written only from facts in the data."),
         }),
     },
     ProgressBar: {

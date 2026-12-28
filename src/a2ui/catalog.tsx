@@ -248,6 +248,7 @@ export const luveloA2uiCatalog = createCatalog(
                         );
                     })}
                 </dl>
+                {typeof props.summary === "string" && props.summary.trim() ? <div className="la-kvl-summary">{props.summary.trim()}</div> : null}
             </div>
         ),
         ProgressBar: ({ props }) => <ProgressBars title={props.title} items={arr(props.items)} />,
