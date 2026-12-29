@@ -39,7 +39,7 @@ import { liveSteps } from "./a2ui/liveSteps";
 import { useClinicalContext } from "./useClinicalContext";
 import PatientContextCard from "./components/PatientContextCard";
 import WelcomeScreen from "./components/WelcomeScreen";
-import ChatHistorySidebar, { useChatHistory } from "./components/ChatHistory";
+import ChatHistorySidebar, { ChatOpeningLoader, useChatHistory } from "./components/ChatHistory";
 import SpeechToTextButton from "./components/SpeechToTextButton";
 import MedicalQuestionResults from "./components/MedicalQuestionResults";
 import FollowUpQuestions from "./components/FollowUpQuestions";
@@ -328,6 +328,7 @@ function LuveloChatInput(props: ChatInputProps) {
                 onSubmitMessage={async (...args) => {
                     if (bridge && !bridge.canEdit()) return;
                     if (!controlled) changeRef.current("");
+                    await beforeSendRef.current();
                     if (!bridge) {
                         await onSubmitProp?.(...args);
                         return;
@@ -746,6 +747,8 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
     );
 }
 
+const beforeSendRef: { current: () => Promise<void> } = { current: async () => undefined };
+
 function PatientHealthIdContext({ healthId }: { healthId: string }) {
     useAgentContext({
         description: "Current patient Health ID from the OutSystems screen (PatientHealthId). Use it for every patient lookup.",
@@ -764,9 +767,15 @@ function LuveloChat({
     subtitle,
     welcomeTitle,
     welcomeSubtitle,
+    userId,
+    userRole,
+    screenHealthId = "",
 }: {
     mode?: "embedded" | "floating";
     agentId?: string;
+    userId?: string | number;
+    userRole?: string;
+    screenHealthId?: string;
     cloudError: string;
     clearCloudError: () => void;
     hideHeader?: boolean;
@@ -801,7 +810,15 @@ function LuveloChat({
     useEffect(() => () => dxgptConnection.current?.close(), []);
     const { agent } = useAgent({ agentId });
     const { copilotkit } = useCopilotKit();
-    const history = useChatHistory(agent as never, agentId, patient?.displayName ?? "");
+    const history = useChatHistory(agent as never, {
+        userId,
+        userRole,
+        patientName: patient?.displayName ?? "",
+        getHealthId: () => screenHealthId
+            || String((window.LuveloClinicalContext as { patientHealthId?: unknown } | undefined)?.patientHealthId ?? "").trim()
+            || String((patient as { healthId?: unknown } | null | undefined)?.healthId ?? "").trim(),
+    });
+    beforeSendRef.current = history.beforeSend;
     const [historyOpen, setHistoryOpen] = useState(false);
     // Live thinking steps for the Reasoning panel, from the agent's run events.
     useEffect(() => {
@@ -828,12 +845,13 @@ function LuveloChat({
         }
         submittingRef.current = true;
         try {
+            await history.beforeSend();
             agent.addMessage({ id: crypto.randomUUID(), role: "user", content });
             await copilotkit.runAgent({ agent });
         } finally {
             submittingRef.current = false;
         }
-    }, [agent, copilotkit]);
+    }, [agent, copilotkit, history.beforeSend]);
     const addAssistantMessage = useCallback((content: string, attachmentDescription?: string) => {
         const id = crypto.randomUUID();
         localReplies.current.add(id);
@@ -1096,11 +1114,12 @@ function LuveloChat({
                     </header>
                 )}
                 <ChatHistorySidebar history={history} open={historyOpen && !hideHeader && history.available}
-                    busy={isProcessing || agent.isRunning} onClose={() => setHistoryOpen(false)} />
+                    busy={isProcessing || agent.isRunning || history.opening} onClose={() => setHistoryOpen(false)} />
                 {patientDrawerVisible && patient && (
                     <PatientContextCard patient={patient} onClose={() => setDrawerPatientKey(null)} />
                 )}
                 <main className="luvelo-chat-body" style={patientDrawerVisible ? { display: "none" } : undefined}>
+                    <ChatOpeningLoader show={history.opening} />
                     <ChatErrorContext.Provider value={attachmentError || cloudError}>
                     <ChatInputBridgeContext.Provider value={chatInputBridge}>
                     <AttachmentProgressContext.Provider value={{ isProcessing, progressLabel }}>
@@ -1110,7 +1129,6 @@ function LuveloChat({
                     }}>
                     <CopilotChat
                         agentId={agentId}
-                        threadId={history.available ? history.threadId : undefined}
                         chatView={CustomChatView}
                         input={LuveloChatInput}
                         attachments={{
@@ -1242,6 +1260,10 @@ export interface AppProps {
     subtitle?: string;
     welcomeTitle?: string;
     welcomeSubtitle?: string;
+    /** Logged-in user's ID; turns on the saved chat history. */
+    userId?: string | number;
+    /** NURSE, DOCTOR or PATIENT. */
+    userRole?: string;
 }
 
 
@@ -1276,6 +1298,8 @@ export default function App({
     subtitle,
     welcomeTitle,
     welcomeSubtitle,
+    userId,
+    userRole,
 }: AppProps) {
     const screenPatientHealthId = patientHealthId.trim();
     const config = useMemo(
@@ -1426,6 +1450,9 @@ export default function App({
                     subtitle={subtitle}
                     welcomeTitle={welcomeTitle}
                     welcomeSubtitle={welcomeSubtitle}
+                    userId={userId}
+                    userRole={userRole}
+                    screenHealthId={screenPatientHealthId}
                 />
             </ChatErrorBoundary>
 

@@ -113,6 +113,8 @@ function renderApp(
             subtitle={options.subtitle}
             welcomeTitle={options.welcomeTitle}
             welcomeSubtitle={options.welcomeSubtitle}
+            userId={options.userId}
+            userRole={options.userRole}
         />
     );
 }

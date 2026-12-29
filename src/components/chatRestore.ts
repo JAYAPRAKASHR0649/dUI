@@ -1,0 +1,32 @@
+export type StoredMessage = { Id?: number; Role?: string; Content?: string };
+export type RestoredMessage = { id: string; role: "user" | "assistant"; content: string };
+
+/** Turns saved chat rows into agent messages; assistant text is kept exactly as stored so every UI component renders as it did live. */
+export function toAgentMessages(chatId: string, rows: StoredMessage[]): RestoredMessage[] {
+    const out: RestoredMessage[] = [];
+    rows.forEach((m, i) => {
+        const role = String(m?.Role ?? "").trim().toLowerCase();
+        const content = typeof m?.Content === "string" ? m.Content : "";
+        if ((role !== "user" && role !== "assistant") || !content.trim()) return;
+        out.push({ id: `hist-${chatId}-${m.Id ?? i}`, role, content });
+    });
+    return out;
+}
+
+export type HistoryAction = "list" | "create" | "open" | "messages" | "archive";
+
+/** Hidden message the agent answers with chat history data instead of an AI reply. */
+export function buildHistoryCommand(apiKey: string, userId: string, action: HistoryAction, params: Record<string, unknown> = {}): string {
+    return "[CHAT_HISTORY]" + JSON.stringify({ apiKey, userId, action, ...params }) + "[/CHAT_HISTORY]";
+}
+
+/** Reads the agent's [CHAT_HISTORY_RESULT] reply; throws with the error message when it failed. */
+export function readHistoryResult<T>(text: string): T {
+    const m = /\[CHAT_HISTORY_RESULT\]([\s\S]*?)\[\/CHAT_HISTORY_RESULT\]/.exec(text || "");
+    if (!m) throw new Error("No chat history result in the reply.");
+    const parsed = JSON.parse(m[1]) as { Status?: number; Data?: { ErrorMessage?: string } };
+    const status = Number(parsed.Status ?? 0);
+    const data = (parsed.Data ?? {}) as T & { ErrorMessage?: string };
+    if (status !== 200 || data.ErrorMessage) throw new Error(data.ErrorMessage || `Status ${status}`);
+    return data;
+}

@@ -34,6 +34,9 @@ export const APP_CONFIG = {
         connectTimeoutMs: num("VITE_DXGPT_CONNECT_TIMEOUT_SECONDS", 30) * 1000,
         resultTimeoutMs: num("VITE_DXGPT_RESULT_TIMEOUT_SECONDS", 300) * 1000,
     },
+    chatHistory: {
+        apiKey: text("VITE_CHAT_HISTORY_API_KEY"),
+    },
     ui: {
         pageSize: num("VITE_TABLE_PAGE_SIZE", 10),
         containerId: text("VITE_EMBED_CONTAINER_ID", "b1-body"),

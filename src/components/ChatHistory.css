@@ -169,3 +169,39 @@
     cursor: not-allowed;
     opacity: 0.55;
 }
+
+.luvelo-widget .lv-history-loading {
+    display: flex;
+    justify-content: center;
+    padding: 14px 0;
+    list-style: none;
+}
+.luvelo-widget .lv-spinner {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 3px solid rgba(190, 18, 48, 0.18);
+    border-top-color: #BE1230;
+    animation: lv-spin 0.8s linear infinite;
+    box-sizing: border-box;
+}
+.luvelo-widget .lv-spinner-lg {
+    width: 40px;
+    height: 40px;
+    border-width: 4px;
+}
+.luvelo-widget .lv-chat-opening {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.85);
+}
+.luvelo-widget .luvelo-chat-body { position: relative; }
+@keyframes lv-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .luvelo-widget .lv-spinner { animation-duration: 2s; }
+}

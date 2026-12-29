@@ -92,3 +92,37 @@ test("a bar/line chart holding several series becomes a MultiSeriesChart", () =>
     const single = readA2UIEnvelope(envelope("BarChart", { data: [{ label: "Jan", value: 3 }, { label: "Feb", value: 5 }] }));
     assert.equal(single.operations[1].updateComponents.components[0].component, "BarChart");
 });
+
+import { toAgentMessages } from "../src/components/chatRestore.ts";
+import { splitReasoningFinal } from "../src/a2ui/envelope.ts";
+
+test("every UI component renders again when a saved chat is reopened", () => {
+    const rows = [];
+    let id = 1;
+    for (const [name, props] of Object.entries(SAMPLES)) {
+        rows.push({ Id: id++, Role: "User", Content: `show ${name}` });
+        rows.push({ Id: id++, Role: "Assistant", Content: envelope(name, props) });
+        rows.push({ Id: id++, Role: "Assistant", Content: `<reasoning title="Showing ${name}">Checked the records.</reasoning>` + envelope(name, props) });
+    }
+    rows.push({ Id: id++, Role: "Tool", Content: "ignored" }, { Id: id++, Role: "Assistant", Content: "" });
+    const restored = toAgentMessages("c1", rows);
+    assert.equal(restored.length, Object.keys(SAMPLES).length * 3);
+    assert.equal(new Set(restored.map((m) => m.id)).size, restored.length);
+    for (const m of restored.filter((r) => r.role === "assistant")) {
+        const env = readA2UIEnvelope(splitReasoningFinal(m.content).rest);
+        assert.ok(env, `not rendered after reopen: ${m.content.slice(0, 80)}`);
+        for (const c of env.operations[1].updateComponents.components) assert.equal(validateComponent(c), null);
+    }
+});
+
+import { buildHistoryCommand, readHistoryResult } from "../src/components/chatRestore.ts";
+
+test("chat history commands travel through the agent and results are read back", () => {
+    const cmd = buildHistoryCommand("k", "42", "list", { offset: 20 });
+    const json = JSON.parse(cmd.slice("[CHAT_HISTORY]".length, -"[/CHAT_HISTORY]".length));
+    assert.deepEqual(json, { apiKey: "k", userId: "42", action: "list", offset: 20 });
+    const ok = readHistoryResult('x [CHAT_HISTORY_RESULT]{"Status":200,"Data":{"Chats":[{"ChatId":"a"}],"HasMore":true,"ErrorMessage":""}}[/CHAT_HISTORY_RESULT]');
+    assert.equal(ok.Chats[0].ChatId, "a");
+    assert.throws(() => readHistoryResult('[CHAT_HISTORY_RESULT]{"Status":404,"Data":{"ErrorMessage":"Chat not found."}}[/CHAT_HISTORY_RESULT]'), /Chat not found/);
+    assert.throws(() => readHistoryResult("plain reply"));
+});
