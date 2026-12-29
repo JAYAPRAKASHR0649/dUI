@@ -47,18 +47,29 @@
     container[OBSERVER_PROPERTY] = cleanupObserver;
     cleanupObserver.observe(document.body, { childList: true, subtree: true });
 
-    // Pass the screen's patient Health ID (JS node input "PatientHealthId").
-    const patientHealthId = String(
-        (typeof $parameters !== "undefined" && $parameters.PatientHealthId) || ""
-    ).trim();
+    // JS node inputs: PatientHealthId, UserId, Application, Screen (all optional).
+    const param = function (name) {
+        return String((typeof $parameters !== "undefined" && $parameters[name]) || "").trim();
+    };
+    const patientHealthId = param("PatientHealthId");
+    const userId = param("UserId");
+    const application = param("Application") || "Sandbox_Solverines";
+    const screen = param("Screen") || "OpenGuiTest";
 
-    embed.setContext({
-        source: "OutSystems",
-        patientHealthId: patientHealthId,
-        application: "Sandbox_Solverines",
-        screen: "OpenGuiTest",
-        data: {},
-    });
+    // OnAfterFetch may already have sent this screen's data: never replace it with an empty set.
+    const existing = window.LuveloClinicalContext;
+    const sameScreen = existing && existing.application === application && existing.screen === screen;
+    if (!sameScreen) {
+        embed.setContext({
+            source: "OutSystems",
+            patientHealthId: patientHealthId,
+            application: application,
+            screen: screen,
+            data: {},
+        });
+    } else if (patientHealthId && existing.patientHealthId !== patientHealthId) {
+        embed.setHealthId(patientHealthId);
+    }
 
     requestAnimationFrame(function () {
         if (!container.isConnected) {
@@ -66,13 +77,13 @@
             return;
         }
 
-        embed.mount(mountId, patientHealthId, {
+        // The agent, key and address come from the bundle's .env, so they are set in one place only.
+        const live = window.LuveloClinicalContext;
+        embed.mount(mountId, patientHealthId || (live && live.patientHealthId) || "", {
             mode: "floating",
             transport: "cloud",
             hideHeader: false,
-            agentId: "patient-care-agent",
-            publicApiKey: "ck_pub_2627eeaf86179e3badcbd440ae738e31",
-            cloudUrl: "https://api.cloud.copilotkit.ai/copilotkit/v1",
+            userId: userId,
         });
 
         console.log("[CopilotKit] Mounted successfully.");

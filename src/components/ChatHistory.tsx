@@ -18,11 +18,17 @@ export interface ChatSummary {
     title: string;
     updatedAt: string;
     patientName: string;
+    healthId: string;
 }
 
-type ChatItem = { ChatId?: string | number; Title?: string; PatientName?: string; LastMessageAt?: string; CreatedAt?: string };
+type ChatItem = { HealthId?: string | number; ChatId?: string | number; Title?: string; PatientName?: string; LastMessageAt?: string; CreatedAt?: string };
 
 const PAGE_SIZE = 20;
+
+/** Agent session ID: 32 random letters and digits. */
+export function newSessionId(): string {
+    return crypto.randomUUID().replace(/-/g, "");
+}
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function when(iso: string): string {
     const d = new Date(iso);
@@ -43,12 +49,12 @@ function toSummary(c: ChatItem): ChatSummary | null {
         title: c.Title?.trim() || "New chat",
         updatedAt: c.LastMessageAt || c.CreatedAt || "",
         patientName: c.PatientName?.trim() || "",
+        healthId: c.HealthId === undefined || c.HealthId === null ? "" : String(c.HealthId).trim(),
     };
 }
 
 export interface ChatHistoryOptions {
     userId?: string | number;
-    userRole?: string;
     patientName: string;
     getHealthId: () => string;
 }
@@ -67,11 +73,10 @@ export interface ChatHistoryApi {
     chatToken: string;
     loadMore: () => void;
     refresh: () => void;
-    /** Call before every send: saves a new chat in the history the first time. */
-    beforeSend: () => Promise<void>;
+    /** Call before every send: saves a new chat the first time. Returns a message when the send must stop. */
+    beforeSend: () => Promise<string>;
     newChat: () => void;
     openChat: (id: string) => Promise<void>;
-    deleteChat: (id: string) => void;
 }
 
 export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): ChatHistoryApi {
@@ -86,6 +91,16 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
     const [chatToken, setChatToken] = useState("");
     const [opening, setOpening] = useState(false);
     const saved = useRef(new Set<string>());
+    const activeHealthId = useRef("");
+    // The saved chat this session writes to; the session ID itself is always a fresh 32-character code.
+    const activeChat = useRef("");
+    useEffect(() => {
+        if (!/^[A-Za-z0-9]{32}$/.test(agent.threadId)) agent.threadId = newSessionId();
+    }, [agent]);
+    const creating = useRef<Promise<string> | null>(null);
+    // The access token lasts 12 hours; "open" renews it.
+    const tokenExpires = useRef(0);
+    const readExpiry = (v?: string | null) => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
     const loadingRef = useRef(false);
     const { copilotkit } = useCopilotKit();
     // Sent with every normal question so the agent stores it in the open chat; set at once, before the run starts.
@@ -101,7 +116,7 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
     // as hidden commands; the agent answers them from the ODC chat tables without the AI.
     const call = useCallback(async <T,>(action: HistoryAction, params: Record<string, unknown> = {}): Promise<T> => {
         const runner = agent.clone();
-        runner.threadId = crypto.randomUUID();
+        runner.threadId = newSessionId();
         runner.setMessages([{ id: crypto.randomUUID(), role: "user", content: buildHistoryCommand(apiKey, userId, action, params) }]);
         await runner.runAgent();
         const reply = [...runner.messages].reverse().find((m) => m.role === "assistant" && typeof m.content === "string");
@@ -147,53 +162,97 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
         if (!available) return;
         const sub = agent.subscribe({
             onRunFinalized: () => {
-                const id = agent.threadId;
-                if (!saved.current.has(id)) return;
+                if (!activeChat.current) return;
                 setTimeout(refresh, 1500);
             },
         });
         return () => sub.unsubscribe();
     }, [agent, available, refresh]);
 
-    const beforeSend = useCallback(async () => {
-        if (!available) return;
-        const id = agent.threadId;
-        if (saved.current.has(id) || agent.messages.some((m) => m.role === "user")) return;
+    const create = useCallback(async (): Promise<string> => {
         const healthId = optionsRef.current.getHealthId().trim();
-        if (!healthId) { console.warn("[Luvelo] Chat not saved: no patient Health ID on the screen."); return; }
+        if (!healthId) {
+            setError("This chat isn't being saved: no patient is selected on the screen.");
+            return "";
+        }
         try {
-            const res = await call<{ Chat?: ChatItem; ChatToken?: string }>("create", {
+            const res = await call<{ Chat?: ChatItem; ChatToken?: string; ChatTokenExpiresAt?: string | null }>("create", {
                 patientName: optionsRef.current.patientName.slice(0, 200),
                 healthId: healthId.slice(0, 100),
-                userRole: (optionsRef.current.userRole || "DOCTOR").toUpperCase(),
             });
+            tokenExpires.current = readExpiry(res.ChatTokenExpiresAt);
             const chat = res.Chat ? toSummary(res.Chat) : null;
-            if (!chat) return;
-            agent.threadId = chat.id;
+            if (!chat) throw new Error("No chat returned.");
+            if (!chat.healthId) chat.healthId = healthId;
+            agent.threadId = newSessionId();
+            activeChat.current = chat.id;
             saved.current.add(chat.id);
+            activeHealthId.current = chat.healthId;
             setActiveId(chat.id);
             setChatToken(res.ChatToken ?? "");
             setChatContext(chat.id, res.ChatToken ?? "");
             setChats((prev) => [chat, ...prev.filter((c) => c.id !== chat.id)]);
+            setError("");
         } catch (e) {
             console.warn("[Luvelo] Chat not saved:", e instanceof Error ? e.message : e);
+            setError("This chat isn't being saved. Your questions still work.");
         }
-    }, [agent, available, call, setChatContext]);
+        return "";
+    }, [agent, call, setChatContext]);
+
+    const beforeSend = useCallback(async (): Promise<string> => {
+        if (!available) return "";
+        // A second quick send waits for the first save instead of creating another chat.
+        if (creating.current) return creating.current;
+        const current = optionsRef.current.getHealthId().trim();
+        if (activeHealthId.current && current && activeHealthId.current !== current) {
+            return "This chat belongs to another patient. Start a new chat for the patient on this screen.";
+        }
+        if (activeChat.current) {
+            // Renew the access token shortly before it runs out, so long chats keep saving.
+            if (tokenExpires.current && tokenExpires.current - Date.now() < 10 * 60 * 1000) {
+                try {
+                    const res = await call<{ ChatToken?: string; ChatTokenExpiresAt?: string | null }>("open", { chatId: activeChat.current });
+                    if (res.ChatToken) {
+                        tokenExpires.current = readExpiry(res.ChatTokenExpiresAt);
+                        setChatToken(res.ChatToken);
+                        setChatContext(activeChat.current, res.ChatToken);
+                    }
+                } catch (e) {
+                    console.warn("[Luvelo] Chat access not renewed:", e instanceof Error ? e.message : e);
+                }
+            }
+            return "";
+        }
+        if (agent.messages.some((m) => m.role === "user")) return "";
+        creating.current = create().finally(() => { creating.current = null; });
+        return creating.current;
+    }, [agent, available, create, call, setChatContext]);
 
     const newChat = useCallback(() => {
         if (agent.isRunning) return;
         agent.setMessages([]);
-        agent.threadId = crypto.randomUUID();
+        agent.threadId = newSessionId();
+        activeChat.current = "";
+        tokenExpires.current = 0;
         setActiveId("");
         setChatToken("");
+        activeHealthId.current = "";
         setChatContext("", "");
     }, [agent, setChatContext]);
 
     const openChat = useCallback(async (id: string) => {
         if (!available || agent.isRunning) return;
+        const summary = chatsRef.current.find((c) => c.id === id);
+        const current = optionsRef.current.getHealthId().trim();
+        if (summary?.healthId && current && summary.healthId !== current) {
+            setError("This chat belongs to another patient. Open it from that patient's screen.");
+            return;
+        }
         setOpening(true);
         try {
-            const opened = await call<{ ChatToken?: string }>("open", { chatId: id });
+            const opened = await call<{ ChatToken?: string; ChatTokenExpiresAt?: string | null }>("open", { chatId: id });
+            tokenExpires.current = readExpiry(opened.ChatTokenExpiresAt);
             const messages: Array<{ Id?: number; Role?: string; Content?: string }> = [];
             let before = 0;
             for (let page = 0; page < 30; page++) {
@@ -204,8 +263,10 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
                 before = res.NextBeforeId;
             }
             agent.setMessages(toAgentMessages(id, messages));
-            agent.threadId = id;
+            agent.threadId = newSessionId();
+            activeChat.current = id;
             saved.current.add(id);
+            activeHealthId.current = summary?.healthId || current;
             setActiveId(id);
             setChatToken(opened.ChatToken ?? "");
             setChatContext(id, opened.ChatToken ?? "");
@@ -217,15 +278,7 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
         }
     }, [agent, available, call]);
 
-    const deleteChat = useCallback((id: string) => {
-        if (!available) return;
-        call("archive", { chatId: id }).then(() => {
-            setChats((prev) => prev.filter((c) => c.id !== id));
-            if (id === agent.threadId) newChat();
-        }).catch(() => setError("Could not delete this chat."));
-    }, [agent, available, call, newChat]);
-
-    return { chats, activeId, available, loading, opening, hasMore, error, chatToken, loadMore, refresh, beforeSend, newChat, openChat, deleteChat };
+    return { chats, activeId, available, loading, opening, hasMore, error, chatToken, loadMore, refresh, beforeSend, newChat, openChat };
 }
 
 export default function ChatHistorySidebar({ history, open, busy, onClose }: {

@@ -472,27 +472,34 @@ export function normalizeComponents(input: Obj[]): Obj[] {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?(?: ?UTC)?\b/g;
+const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(Z|[+-]\d{2}:?\d{2}| ?UTC)?(?![\d:])/g;
 
-const TIME_ONLY = /\b(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?: ?UTC| ?Z)?(?! ?[AaPp][Mm]\b)(?![\d:])/g;
+// Two-digit hour and real minutes only, so lab ratios such as "1:20" or "1:80" stay as written.
+const TIME_ONLY = /(?<![\d:/])([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?(?: ?UTC| ?Z)?(?! ?[AaPp][Mm]\b)(?![\d:])/g;
+const RATIO_WORDS = /\b(ratio|titre|titer|dilution|ana|odds)\b/i;
 
-/** "2025-10-17" -> "Oct 17, 2025"; with a time: "Oct 17, 2025, 08:04 PM". */
+const clock = (hour: number, mi: string | number) =>
+    `${String(hour % 12 || 12).padStart(2, "0")}:${String(mi).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+
+/** "2025-10-17" -> "Oct 17, 2025"; with a time: "Oct 17, 2025, 08:04 PM". Times with a zone are shown in local time. */
 export function formatDateText(text: string): string {
     if (/^(https?:|data:)/i.test(text)) return text;
-    return text.replace(ISO_DATE, (all, y, mo, d, h, mi) => {
+    const out = text.replace(ISO_DATE, (all, y, mo, d, h, mi, sec, zone) => {
         const m = Number(mo), day = Number(d);
         if (m < 1 || m > 12 || day < 1 || day > 31) return all;
-        let out = `${MONTHS[m - 1]} ${day}, ${y}`;
-        if (h !== undefined) {
-            const hour = Number(h);
-            out += `, ${String(hour % 12 || 12).padStart(2, "0")}:${mi} ${hour < 12 ? "AM" : "PM"}`;
+        if (h !== undefined && zone) {
+            const iso = `${y}-${mo}-${d}T${h}:${mi}:${sec ?? "00"}${zone.trim() === "UTC" ? "Z" : zone}`;
+            const local = new Date(iso);
+            if (!Number.isNaN(local.getTime())) {
+                return `${MONTHS[local.getMonth()]} ${local.getDate()}, ${local.getFullYear()}, ${clock(local.getHours(), local.getMinutes())}`;
+            }
         }
-        return out;
-    }).replace(TIME_ONLY, (all, h, mi) => {
-        const hour = Number(h);
-        if (hour > 23) return all;
-        return `${String(hour % 12 || 12).padStart(2, "0")}:${mi} ${hour < 12 ? "AM" : "PM"}`;
+        let res = `${MONTHS[m - 1]} ${day}, ${y}`;
+        if (h !== undefined) res += `, ${clock(Number(h), mi)}`;
+        return res;
     });
+    if (RATIO_WORDS.test(out)) return out;
+    return out.replace(TIME_ONLY, (_all, h, mi) => clock(Number(h), mi));
 }
 
 function formatDatesDeep(v: unknown, key = ""): unknown {

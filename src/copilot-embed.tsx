@@ -59,7 +59,7 @@ export function mount(
 
     const normalizedPatientHealthId =
         (patientHealthId ?? "").toString().trim() || currentHealthId;
-    if (normalizedPatientHealthId) currentHealthId = normalizedPatientHealthId;
+    currentHealthId = normalizedPatientHealthId;
     const rootKey = container.id || targetId;
     const element = renderApp(container, normalizedPatientHealthId, options);
 
@@ -114,7 +114,6 @@ function renderApp(
             welcomeTitle={options.welcomeTitle}
             welcomeSubtitle={options.welcomeSubtitle}
             userId={options.userId}
-            userRole={options.userRole}
         />
     );
 }
@@ -128,13 +127,19 @@ export function setHealthId(
             ? ""
             : String(healthId).trim();
 
-    currentHealthId = normalized;
-
     const current = window.LuveloClinicalContext;
     if (current) {
-        setContext({ ...current, patientHealthId: normalized });
+        // Another patient's data must never travel with the new ID.
+        const changed = (current.patientHealthId ?? "") !== normalized;
+        setContext({ ...current, patientHealthId: normalized, data: changed ? {} : current.data }, containerId);
+    } else {
+        applyHealthId(normalized, containerId);
     }
+}
 
+/** Re-renders each mounted chat whose patient changed; a new patient starts a fresh chat. */
+function applyHealthId(normalized: string, containerId?: string): void {
+    currentHealthId = normalized;
     const targetKey = containerId?.trim();
     for (const [key, entry] of roots) {
         if (targetKey && key !== targetKey) continue;
@@ -221,13 +226,18 @@ function normalizeContextData(data: unknown): Record<string, unknown> {
 export function setContext(
     context:
         | string
-        | (Partial<ClinicalApplicationContext> & { data?: Record<string, unknown> | string })
+        | (Partial<ClinicalApplicationContext> & { data?: Record<string, unknown> | string }),
+    containerId?: string
 ) {
     const input = (parseSerialized(context) ?? {}) as Partial<ClinicalApplicationContext> & {
         data?: unknown;
     };
-    const healthId = input.patientHealthId?.toString().trim() || currentHealthId;
-    if (healthId) currentHealthId = healthId;
+    // A Health ID that is given, even blank, replaces the old one, so a screen
+    // without a patient never inherits the last patient.
+    const given = Object.prototype.hasOwnProperty.call(input, "patientHealthId");
+    const healthId = given
+        ? (input.patientHealthId ?? "").toString().trim()
+        : currentHealthId;
     const nextContext: ClinicalApplicationContext = {
         ...DEFAULT_CLINICAL_CONTEXT,
         ...input,
@@ -236,6 +246,7 @@ export function setContext(
     };
 
     window.LuveloClinicalContext = nextContext;
+    applyHealthId(healthId, containerId);
     window.dispatchEvent(
         new CustomEvent("luvelo:context-updated", {
             detail: nextContext,
@@ -261,4 +272,6 @@ export function unmount(containerId: string = DEFAULT_CONTAINER_ID) {
             }
         }
     }
+    // Leaving the screen: the next screen must not inherit this patient.
+    if (roots.size === 0) currentHealthId = "";
 }

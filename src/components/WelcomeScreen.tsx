@@ -2,10 +2,6 @@ import type { ReactNode } from "react";
 import "./WelcomeScreen.css";
 
 interface WelcomeScreenProps {
-    onMedicalHistory?: () => void;
-    onVisitHistory?: () => void;
-    onSurgeryDetails?: () => void;
-    disabled?: boolean;
     title?: string;
     subtitle?: string;
     children?: ReactNode;

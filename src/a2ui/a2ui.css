@@ -558,6 +558,7 @@
 .la-check-item + .la-check-item { border-top: 1px solid var(--la-divider, #F1F1F3); }
 .la-check-box { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 2px solid #CBD5E1; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #fff; pointer-events: none; }
 .la-check-item.la-on .la-check-box { background: #16A34A; border-color: #16A34A; animation: la-pop .3s cubic-bezier(.2,.8,.3,1.3) both; animation-delay: calc(var(--i, 0) * 50ms + 150ms); }
+.la-check-item.la-unknown .la-check-box { border-style: dashed; color: #6B7280; font-size: 11px; font-weight: 700; }
 .la-check-text { display: flex; flex-direction: column; min-width: 0; }
 .la-check-label { font-size: 13px; color: #111827; }
 .la-check-item:not(.la-on) .la-check-label { color: #6B7280; }

@@ -276,7 +276,20 @@ function cleanDiagnosisDisplay(content: string): string {
 function parseResponse(content: string): ParsedResponse {
   const text = cleanDiagnosisDisplay(content);
   const diagnosisPattern = /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?(\d+)\.[ \t]+(.+?)[ \t]*$/gm;
-  const matches = [...text.matchAll(diagnosisPattern)];
+  // Only the top-level sequence 1, 2, 3... starts a card. A numbered list inside a diagnosis
+  // (such as recommendations) restarts at 1 or is indented, so it stays inside that card.
+  const matches: RegExpMatchArray[] = [];
+  const styled = (m: RegExpMatchArray) => /^[ \t]*(#{1,6}[ \t]+|\*\*)/.test(m[0]);
+  let nestedNext = 0;
+  for (const m of text.matchAll(diagnosisPattern)) {
+    if (/^[ \t]{2,}/.test(m[0])) continue;
+    const n = Number(m[1]);
+    // When the cards are bold or headings, a plain numbered line is never a card.
+    if (matches.length && styled(matches[0]) && !styled(m)) continue;
+    if (matches.length && n === 1) { nestedNext = 2; continue; }
+    if (nestedNext && n === nestedNext && !(styled(m) && styled(matches[0]))) { nestedNext++; continue; }
+    if (n === matches.length + 1) { matches.push(m); nestedNext = 0; }
+  }
 
   if (!matches.length) {
     return { introduction: text, diagnoses: [], conclusion: "" };

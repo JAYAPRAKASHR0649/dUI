@@ -23,12 +23,12 @@ export const APP_CONFIG = {
         maxConcurrentUploads: num("VITE_ATTACHMENT_MAX_CONCURRENT", 1),
     },
     speech: {
-        transcriptionUrl: text("VITE_SPEECH_TRANSCRIBE_URL", "https://dev.luvelo.org/CloneOfOutpatient_2112/rest/SpeechToTextAPI/Transcribe"),
+        transcriptionUrl: text("VITE_SPEECH_TRANSCRIBE_URL"),
         timeoutMs: num("VITE_SPEECH_TIMEOUT_SECONDS", 60) * 1000,
     },
     dxgpt: {
-        negotiateUrl: text("VITE_DXGPT_NEGOTIATE_URL", "https://dev.luvelo.org/DxGpt_IS/rest/WebSocket/NegotiateWebSocket"),
-        tokenUrl: text("VITE_DXGPT_TOKEN_URL", "https://dev.luvelo.org/Api/rest/Auth/Token"),
+        negotiateUrl: text("VITE_DXGPT_NEGOTIATE_URL"),
+        tokenUrl: text("VITE_DXGPT_TOKEN_URL"),
         clientId: text("VITE_DXGPT_CLIENT_ID"),
         clientSecret: text("VITE_DXGPT_CLIENT_SECRET"),
         connectTimeoutMs: num("VITE_DXGPT_CONNECT_TIMEOUT_SECONDS", 30) * 1000,

@@ -327,8 +327,8 @@ function LuveloChatInput(props: ChatInputProps) {
                 onChange={(value) => changeRef.current(value)}
                 onSubmitMessage={async (...args) => {
                     if (bridge && !bridge.canEdit()) return;
+                    if (await beforeSendRef.current()) return;
                     if (!controlled) changeRef.current("");
-                    await beforeSendRef.current();
                     if (!bridge) {
                         await onSubmitProp?.(...args);
                         return;
@@ -747,7 +747,8 @@ function ChatTranscript({ messages, isRunning, localReplies, submitClinical, req
     );
 }
 
-const beforeSendRef: { current: () => Promise<void> } = { current: async () => undefined };
+/** Runs before every send; returns a message for the user when the send must stop. */
+const beforeSendRef: { current: () => Promise<string> } = { current: async () => "" };
 
 function PatientHealthIdContext({ healthId }: { healthId: string }) {
     useAgentContext({
@@ -768,13 +769,11 @@ function LuveloChat({
     welcomeTitle,
     welcomeSubtitle,
     userId,
-    userRole,
     screenHealthId = "",
 }: {
     mode?: "embedded" | "floating";
     agentId?: string;
     userId?: string | number;
-    userRole?: string;
     screenHealthId?: string;
     cloudError: string;
     clearCloudError: () => void;
@@ -787,7 +786,6 @@ function LuveloChat({
     const isEmbedded = mode === "embedded";
     const { patient, hasPatientContext } = useClinicalContext();
     const [isOpen, setIsOpen] = useState(() => isEmbedded);
-    const [isExpanded, setIsExpanded] = useState(false);
     const activePatientKey = patient ? `${patient.patientId}:${patient.visitId}` : null;
     const [drawerPatientKey, setDrawerPatientKey] = useState<string | null>(null);
     const patientDrawerVisible = hasPatientContext && activePatientKey !== null && drawerPatientKey === activePatientKey;
@@ -812,13 +810,23 @@ function LuveloChat({
     const { copilotkit } = useCopilotKit();
     const history = useChatHistory(agent as never, {
         userId,
-        userRole,
-        patientName: patient?.displayName ?? "",
+            patientName: patient?.displayName ?? "",
         getHealthId: () => screenHealthId
             || String((window.LuveloClinicalContext as { patientHealthId?: unknown } | undefined)?.patientHealthId ?? "").trim()
             || String((patient as { healthId?: unknown } | null | undefined)?.healthId ?? "").trim(),
     });
-    beforeSendRef.current = history.beforeSend;
+    const [sendError, setSendError] = useState("");
+    // Stops a question only when the open chat belongs to another patient; warns on a screen data mismatch.
+    const guardSend = useCallback(async (): Promise<string> => {
+        const ctx = window.LuveloClinicalContext;
+        const healthId = String(ctx?.patientHealthId ?? "").trim() || screenHealthId;
+        // A data mismatch only warns, so questions keep working as before.
+        const mismatch = Boolean(ctx && checkContextData(ctx.data, healthId).status === "mismatch");
+        const message = await history.beforeSend();
+        setSendError(message || (mismatch ? "Check the patient: the data on this screen may belong to a different patient." : ""));
+        return message;
+    }, [history.beforeSend, screenHealthId]);
+    beforeSendRef.current = guardSend;
     const [historyOpen, setHistoryOpen] = useState(false);
     // Live thinking steps for the Reasoning panel, from the agent's run events.
     useEffect(() => {
@@ -845,36 +853,20 @@ function LuveloChat({
         }
         submittingRef.current = true;
         try {
-            await history.beforeSend();
+            const blocked = await guardSend();
+            if (blocked) throw new Error(blocked);
             agent.addMessage({ id: crypto.randomUUID(), role: "user", content });
             await copilotkit.runAgent({ agent });
         } finally {
             submittingRef.current = false;
         }
-    }, [agent, copilotkit, history.beforeSend]);
+    }, [agent, copilotkit, guardSend]);
     const addAssistantMessage = useCallback((content: string, attachmentDescription?: string) => {
         const id = crypto.randomUUID();
         localReplies.current.add(id);
         if (attachmentDescription) attachmentDescriptions.current.set(id, attachmentDescription);
         agent.addMessage({ id, role: "assistant", content });
     }, [agent]);
-    const [quickActionRunning, setQuickActionRunning] = useState(false);
-    const handleQuickAction = useCallback(async (prompt: string) => {
-        if (processingRef.current || submittingRef.current || agent.isRunning) return;
-        setQuickActionRunning(true);
-        clearCloudError();
-        try {
-            await submitClinical(prompt);
-        } catch (error) {
-            const classified = classifyTransportError(error);
-            console.error("[Luvelo] Quick action failed:", classified.code);
-            if (!classified.isAbort) {
-                addAssistantMessage(classified.userMessage);
-            }
-        } finally {
-            setQuickActionRunning(false);
-        }
-    }, [agent, submitClinical, clearCloudError, addAssistantMessage]);
     const hiddenRequests = useRef(new Set<string>());
     // The hidden request uses the same agent and shared submission lock.
     const requestHypothesis = useCallback(async (content: string): Promise<string> => {
@@ -1043,12 +1035,12 @@ function LuveloChat({
     );
     const chatInputBridge = useMemo<ChatInputBridge>(
         () => ({
-            isBusy: isProcessing || quickActionRunning,
+            isBusy: isProcessing,
             canEdit,
             registerWelcomeControls,
             submitUserMessage,
         }),
-        [isProcessing, quickActionRunning, canEdit, registerWelcomeControls, submitUserMessage]
+        [isProcessing, canEdit, registerWelcomeControls, submitUserMessage]
     );
 
     const widgetClassName = [
@@ -1067,7 +1059,7 @@ function LuveloChat({
                 </button>
             )}
             <div
-                className={`luvelo-panel ${isEmbedded || isOpen ? "luvelo-open" : "luvelo-closed"}${isExpanded ? " luvelo-expanded" : ""}`}
+                className={`luvelo-panel ${isEmbedded || isOpen ? "luvelo-open" : "luvelo-closed"}`}
                 inert={!isEmbedded && !isOpen}
             >
                 {!hideHeader && (
@@ -1105,7 +1097,7 @@ function LuveloChat({
                             </button>
                         )}
                         {!isEmbedded && (
-                            <button type="button" className="luvelo-collapse" onClick={() => { setIsOpen(false); setIsExpanded(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".luvelo-launcher")?.focus()); }} aria-label="Minimize chatbot">
+                            <button type="button" className="luvelo-collapse" onClick={() => { setIsOpen(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".luvelo-launcher")?.focus()); }} aria-label="Minimize chatbot">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="m6 9 6 6 6-6" />
                                 </svg>
@@ -1120,7 +1112,7 @@ function LuveloChat({
                 )}
                 <main className="luvelo-chat-body" style={patientDrawerVisible ? { display: "none" } : undefined}>
                     <ChatOpeningLoader show={history.opening} />
-                    <ChatErrorContext.Provider value={attachmentError || cloudError}>
+                    <ChatErrorContext.Provider value={sendError || attachmentError || cloudError}>
                     <ChatInputBridgeContext.Provider value={chatInputBridge}>
                     <AttachmentProgressContext.Provider value={{ isProcessing, progressLabel }}>
                     <SpeechVisibilityContext.Provider value={{
@@ -1156,34 +1148,6 @@ function LuveloChat({
                             <WelcomeScreen
                                 title={welcomeTitle}
                                 subtitle={welcomeSubtitle}
-                                disabled={isProcessing || quickActionRunning || agent.isRunning}
-                                onMedicalHistory={() => {
-                                    const target = patient?.displayName ? ` for ${patient.displayName}` : "";
-                                    const prompt = `Show medical history${target}, including diagnoses, conditions, allergies, and treatments.`;
-                                    if (attachmentCountRef.current > 0) {
-                                        welcomeInputRef.current?.prepareDraft(prompt);
-                                        return;
-                                    }
-                                    void handleQuickAction(prompt);
-                                }}
-                                onVisitHistory={() => {
-                                    const target = patient?.displayName ? ` for ${patient.displayName}` : "";
-                                    const prompt = `Show visit history${target} as an interactive horizontal alternating timeline with past and upcoming visits, reasons, and notes.`;
-                                    if (attachmentCountRef.current > 0) {
-                                        welcomeInputRef.current?.prepareDraft(prompt);
-                                        return;
-                                    }
-                                    void handleQuickAction(prompt);
-                                }}
-                                onSurgeryDetails={() => {
-                                    const target = patient?.displayName ? ` for ${patient.displayName}` : "";
-                                    const prompt = `Show surgery details${target}, including past surgeries, dates, procedure, and outcome.`;
-                                    if (attachmentCountRef.current > 0) {
-                                        welcomeInputRef.current?.prepareDraft(prompt);
-                                        return;
-                                    }
-                                    void handleQuickAction(prompt);
-                                }}
                             >
                                 {suggestionView}
                                 {input}
@@ -1262,8 +1226,6 @@ export interface AppProps {
     welcomeSubtitle?: string;
     /** Logged-in user's ID; turns on the saved chat history. */
     userId?: string | number;
-    /** NURSE, DOCTOR or PATIENT. */
-    userRole?: string;
 }
 
 
@@ -1299,7 +1261,6 @@ export default function App({
     welcomeTitle,
     welcomeSubtitle,
     userId,
-    userRole,
 }: AppProps) {
     const screenPatientHealthId = patientHealthId.trim();
     const config = useMemo(
@@ -1319,9 +1280,10 @@ export default function App({
         // block whenever a Health ID is known (mount arg, setHealthId or setContext).
         // Read the live window value at send time so a late OnAfterFetch update is never missed.
         const ctx = (window.LuveloClinicalContext ?? applicationContext) as unknown as Record<string, unknown>;
+        // The live screen value wins: it is updated the moment OnAfterFetch sends a new patient.
         const healthId =
-            screenPatientHealthId ||
-            String(ctx?.patientHealthId ?? "").trim();
+            String(window.LuveloClinicalContext?.patientHealthId ?? "").trim() ||
+            screenPatientHealthId;
         const appBlock =
             "[APPLICATION_CONTEXT]" +
             JSON.stringify({
@@ -1451,7 +1413,6 @@ export default function App({
                     welcomeTitle={welcomeTitle}
                     welcomeSubtitle={welcomeSubtitle}
                     userId={userId}
-                    userRole={userRole}
                     screenHealthId={screenPatientHealthId}
                 />
             </ChatErrorBoundary>

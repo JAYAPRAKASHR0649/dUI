@@ -99,6 +99,8 @@ export function IconTiles({ title, items }: { title?: string; items: Tile[] }) {
 
 export type CheckItem = { label?: string; checked?: boolean | string; note?: string; icon?: string; color?: string };
 
+/** A state the agent did not give is shown as unknown, not as unticked. */
+const isUnknown = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim());
 const isOn = (v: unknown) => v === true || (typeof v === "string" && /^(true|yes|y|1|done|checked|completed)$/i.test(v.trim()));
 
 /** Read-only checklist: shows the agent's checked/unchecked state; the user cannot change it. */
@@ -115,10 +117,11 @@ export function Checklist({ title, items }: { title?: string; items: CheckItem[]
             <ul className="la-check-list" role="list">
                 {items.map((it, i) => {
                     const on = isOn(it.checked);
+                                    const unknown = isUnknown(it.checked);
                     return (
-                        <li key={i} className={`la-check-item${on ? " la-on" : ""}`} style={{ ["--i" as string]: i }}>
-                            <span className="la-check-box" role="checkbox" aria-checked={on} aria-readonly="true" aria-disabled="true" aria-label={it.label}>
-                                {on ? (
+                        <li key={i} className={`la-check-item${on ? " la-on" : ""}${unknown ? " la-unknown" : ""}`} style={{ ["--i" as string]: i }}>
+                            <span className="la-check-box" role="checkbox" aria-checked={unknown ? "mixed" : on} aria-readonly="true" aria-disabled="true" aria-label={unknown ? `${it.label ?? ""} (not recorded)` : it.label} title={unknown ? "Not recorded" : undefined}>
+                                {unknown ? <span aria-hidden="true">?</span> : on ? (
                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
                                 ) : null}
                             </span>

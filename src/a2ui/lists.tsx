@@ -11,8 +11,8 @@ export function TagPill({ tag }: { tag?: Tag }) {
 
 /** Status words the table turns into colored badges when no explicit tag is given. */
 const STATUS_VARIANT: Record<string, string> = {
-    active: "success", completed: "success", done: "success", approved: "success", success: "success",
-    inactive: "danger", failed: "danger", cancelled: "danger", rejected: "danger", error: "danger",
+    active: "info", completed: "success", done: "success", approved: "success", success: "success",
+    inactive: "neutral", failed: "danger", cancelled: "danger", rejected: "danger", error: "danger",
     pending: "warning", "on hold": "warning", warning: "warning", draft: "neutral",
     "in progress": "info", open: "info", new: "info",
 };

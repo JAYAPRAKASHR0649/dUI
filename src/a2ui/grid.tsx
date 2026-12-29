@@ -51,7 +51,9 @@ function matchNumber(v: unknown, f: string): boolean {
 }
 
 function csvEscape(s: string) {
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    // A leading = + - @ (or tab/CR) would run as a formula in a spreadsheet: prefix a quote.
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /** Interactive data grid: typed columns, search, sort, column picker, row selection, density, CSV export, totals. */

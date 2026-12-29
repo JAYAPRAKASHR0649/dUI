@@ -54,8 +54,7 @@
     color: #111827;
 }
 
-.luvelo-widget .lv-history-close,
-.luvelo-widget .lv-history-delete {
+.luvelo-widget .lv-history-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -71,8 +70,7 @@
     height: 28px;
 }
 
-.luvelo-widget .lv-history-close:hover,
-.luvelo-widget .lv-history-delete:hover {
+.luvelo-widget .lv-history-close:hover {
     background: #f3f4f6;
     color: #111827;
 }
@@ -145,18 +143,6 @@
 .luvelo-widget .lv-history-time {
     font-size: 11px;
     color: #6b7280;
-}
-
-.luvelo-widget .lv-history-delete {
-    width: 26px;
-    height: 26px;
-    margin-right: 4px;
-    opacity: 0;
-}
-
-.luvelo-widget .lv-history-item:hover .lv-history-delete,
-.luvelo-widget .lv-history-delete:focus-visible {
-    opacity: 1;
 }
 
 .luvelo-widget .lv-history-empty {

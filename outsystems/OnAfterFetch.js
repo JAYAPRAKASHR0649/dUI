@@ -55,11 +55,8 @@ window.LuveloClinicalContext = context;
 
 var embed = window.CopilotKitEmbed;
 if (embed && typeof embed.setContext === "function") {
+    // setContext also moves the open chat to this Health ID when the patient changed.
     embed.setContext(context);
-    if (healthId && typeof embed.setHealthId === "function" &&
-        (typeof embed.getHealthId !== "function" || embed.getHealthId() !== healthId)) {
-        embed.setHealthId(healthId);
-    }
 } else {
     window.dispatchEvent(new CustomEvent("luvelo:context-updated", { detail: context }));
 }

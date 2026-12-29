@@ -14,10 +14,10 @@ type Schema = { _def: { typeName: string; innerType?: Schema; type?: Schema; val
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 
 const ENUM_SYNONYMS: Record<string, string> = {
-    error: "danger", critical: "danger", high: "danger", red: "danger", failed: "danger", fail: "danger", inactive: "danger",
+    error: "danger", critical: "danger", high: "danger", red: "danger", failed: "danger", fail: "danger", inactive: "neutral",
     danger: "error", // for Alert.severity (error/warning/success/info)
     warn: "warning", medium: "warning", amber: "warning", pending: "warning", orange: "warning", yellow: "warning",
-    ok: "success", active: "success", completed: "success", complete: "success", done: "success", green: "success", low: "success", normal: "success",
+    ok: "success", active: "info", completed: "success", complete: "success", done: "success", green: "success", low: "warning", normal: "success",
     primary: "info", blue: "info", note: "info", notice: "info", "in progress": "info", inprogress: "info",
     default: "neutral", grey: "neutral", gray: "neutral", secondary: "neutral", muted: "neutral",
 };
@@ -35,13 +35,23 @@ export function toText(v: unknown): string {
     return head !== undefined ? [String(head), rest.join(" · ")].filter(Boolean).join(" — ") : rest.join(" · ");
 }
 
+const DROP = Symbol("drop");
+/** A required number that is missing or not one number (e.g. "120/80"): the item is left out instead of drawn as 0. */
+const NO_NUMBER = Symbol("no-number");
+
 function toNumber(v: unknown): unknown {
-    if (typeof v === "number") return v;
+    if (typeof v === "number") return Number.isFinite(v) ? v : NO_NUMBER;
     if (typeof v === "string") {
-        const n = parseFloat(v.replace(/[,\s%]/g, ""));
-        if (Number.isFinite(n)) return n;
+        const t = v.replace(/[,\s]/g, "");
+        // One number with an optional unit; "120/80", "1:20" or "5-10" are not one number.
+        const m = /^[+-]?(\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(%|[a-zA-Zµ/]*[a-zA-Zµ]+)?$/i.exec(t);
+        if (m && !/\d/.test(m[2] ?? "")) {
+            const n = parseFloat(t);
+            if (Number.isFinite(n)) return n;
+        }
+        return NO_NUMBER;
     }
-    return v;
+    return NO_NUMBER;
 }
 
 function unwrap(s: Schema): { s: Schema; optional: boolean } {
@@ -53,32 +63,36 @@ function unwrap(s: Schema): { s: Schema; optional: boolean } {
     return { s, optional };
 }
 
-const DROP = Symbol("drop");
-
 /** Empty stand-in for a required field the agent left out (DROP when the field is optional). */
-function emptyFor(schema: Schema): unknown {
+function emptyFor(schema: Schema, strict = false): unknown {
     const { s, optional } = unwrap(schema);
     if (optional) return DROP;
     switch (s._def.typeName) {
         case "ZodString": return "";
-        case "ZodNumber": return 0;
+        case "ZodNumber": return strict ? NO_NUMBER : 0;
         case "ZodBoolean": return false;
         case "ZodArray": return [];
         case "ZodEnum": return s._def.values![0];
-        case "ZodObject": return coerce(s, {});
+        case "ZodObject": return coerce(s, {}, strict);
         case "ZodRecord": return {};
         default: return DROP;
     }
 }
 
-function coerce(schema: Schema, v: unknown): unknown {
+/** strict is on inside lists (chart points, rows): a bad number leaves that item out. Elsewhere the old behaviour stays. */
+function coerce(schema: Schema, v: unknown, strict = false): unknown {
     const { s, optional } = unwrap(schema);
     if (v === null || v === undefined) return optional ? DROP : v;
     switch (s._def.typeName) {
         case "ZodString":
             return typeof v === "string" ? v : toText(v);
-        case "ZodNumber":
-            return toNumber(v);
+        case "ZodNumber": {
+            const n = toNumber(v);
+            if (n !== NO_NUMBER) return n;
+            if (strict) return optional ? DROP : NO_NUMBER;
+            const loose = typeof v === "string" ? parseFloat(v.replace(/[,\s%]/g, "")) : NaN;
+            return Number.isFinite(loose) ? loose : v;
+        }
         case "ZodBoolean":
             return typeof v === "string" ? /^(true|yes|1)$/i.test(v) : v;
         case "ZodEnum": {
@@ -89,7 +103,7 @@ function coerce(schema: Schema, v: unknown): unknown {
         }
         case "ZodArray": {
             const list = Array.isArray(v) ? v : isObj(v) ? Object.values(v) : [v];
-            return list.map((x) => coerce(s._def.type!, x)).filter((x) => x !== DROP);
+            return list.map((x) => coerce(s._def.type!, x, true)).filter((x) => x !== DROP && x !== NO_NUMBER);
         }
         case "ZodObject": {
             const shape = s._def.shape!();
@@ -103,12 +117,14 @@ function coerce(schema: Schema, v: unknown): unknown {
             for (const [k, sub] of Object.entries(shape)) {
                 if (!(k in out) || out[k] === null || out[k] === undefined) {
                     // A missing required field would fail validation and drop the whole reply to text: fill an empty value.
-                    const filler = emptyFor(sub);
+                    const filler = emptyFor(sub, strict);
+                    if (filler === NO_NUMBER) return NO_NUMBER;
                     if (filler === DROP) delete out[k];
                     else out[k] = filler;
                     continue;
                 }
-                const c = coerce(sub, out[k]);
+                const c = coerce(sub, out[k], strict);
+                if (c === NO_NUMBER) return NO_NUMBER;
                 if (c === DROP) delete out[k];
                 else out[k] = c;
             }
@@ -129,6 +145,7 @@ export function coerceComponent(c: Obj): Obj {
     const keep: Obj = {};
     for (const [k, v] of Object.entries(c)) (BASE_KEYS.has(k) ? keep : props)[k] = v;
     const fixed = coerce(def.props as Schema, props);
+    // A required number missing at the top level stays missing, so no made-up 0 is drawn.
     return { ...(isObj(fixed) ? fixed : props), ...keep };
 }
 
