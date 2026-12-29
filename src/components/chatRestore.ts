@@ -8,9 +8,19 @@ export function toAgentMessages(chatId: string, rows: StoredMessage[]): Restored
         const role = String(m?.Role ?? "").trim().toLowerCase();
         const content = typeof m?.Content === "string" ? m.Content : "";
         if ((role !== "user" && role !== "assistant") || !content.trim()) return;
-        out.push({ id: `hist-${chatId}-${m.Id ?? i}`, role, content });
+        const text = role === "user" ? cleanUserText(content) : content;
+        if (!text.trim()) return;
+        out.push({ id: `hist-${chatId}-${m.Id ?? i}`, role, content: text });
     });
     return out;
+}
+
+/** Removes the hidden blocks sent along with a question, leaving only what the user typed. */
+export function cleanUserText(content: string): string {
+    return content
+        .replace(/\[PROVIDER_UUID\][0-9a-f-]{36}/gi, "")
+        .replace(/\[([A-Z_]+)\][\s\S]*?\[\/\1\]/g, "")
+        .trim();
 }
 
 export type HistoryAction = "list" | "create" | "open" | "messages" | "archive";
