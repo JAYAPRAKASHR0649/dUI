@@ -107,7 +107,15 @@ const SECTION_NAMES = [
   "Management",
   "Treatment",
   "Description",
-  "Symptoms Not Common"
+  "Symptoms Not Common",
+  "Features Against",
+  "Points Against",
+  "Atypical Features",
+  "Inconsistent Findings",
+  "Supporting Features",
+  "Supporting Evidence",
+  "Typical Features",
+  "Consistent Findings"
 ];
 
 function detectSection(line: string): { label: string; value: string } | null {
@@ -150,7 +158,10 @@ function getSectionKind(label: string): FindingKind {
     name.includes("less consistent") ||
     name.includes("less common") ||
     name.includes("not typically present") ||
-    name.includes("not common")
+    name.includes("not common") ||
+    name.includes("against") ||
+    name.includes("atypical") ||
+    name.includes("inconsistent")
   ) return "nonmatching";
 
   if (
@@ -159,7 +170,9 @@ function getSectionKind(label: string): FindingKind {
     name.includes("supporting") ||
     name.includes("in common") ||
     name.includes("clinical findings") ||
-    name.includes("key findings")
+    name.includes("key findings") ||
+    name.includes("typical features") ||
+    name.includes("consistent findings")
   ) return "matching";
 
   return "neutral";
@@ -360,6 +373,21 @@ export function splitDiagnosisTitle(title: string): { name: string; description:
 // ==========================================
 // FINDING CONTAINER (UNCHANGED)
 // ==========================================
+
+const NOT_STATED = "Not stated in this result.";
+
+/** Every card shows a green "in common" and a red "not in common" box, in that order.
+ *  When the reply has no such section, the box says so; nothing is made up. */
+function withRequiredSections(sections: FindingSection[]): FindingSection[] {
+  const matching = sections.filter(section => section.kind === "matching");
+  const nonmatching = sections.filter(section => section.kind === "nonmatching");
+  const other = sections.filter(section => section.kind === "neutral");
+  return [
+    ...(matching.length ? matching : [{ label: "Symptoms in Common", kind: "matching" as const, items: [NOT_STATED] }]),
+    ...(nonmatching.length ? nonmatching : [{ label: "Symptoms Not in Common", kind: "nonmatching" as const, items: [NOT_STATED] }]),
+    ...other,
+  ];
+}
 
 function FindingBox({ section }: { section: FindingSection }) {
   const className = section.kind === "matching"
@@ -701,7 +729,7 @@ function DiagnosisCard({
       )}
 
       {/* Existing matching / non-matching sections stay exactly above Explore. */}
-      {diagnosis.sections.map((section, sectionIndex) => (
+      {withRequiredSections(diagnosis.sections).map((section, sectionIndex) => (
         <FindingBox key={`${section.label}-${sectionIndex}`} section={section} />
       ))}
 
