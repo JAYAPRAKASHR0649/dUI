@@ -26,12 +26,22 @@ export function parseAgentResponse(content: string) {
     const text = String(content || "").replace(/\r\n/g, "\n");
     const marker = /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?API[ \t]*Name(?:\*\*)?[ \t]*:[ \t]*(?:\*\*)?(Diagnosis|Attachment|MedicalQuestion|FollowUpQuestions|Hypothesis)(?:\*\*)?[ \t.]*$/gim;
     const matches = [...text.matchAll(marker)];
-    const apiName = matches[0]?.[1].toLowerCase() || "";
+    let apiName = matches[0]?.[1].toLowerCase() || "";
+    // A diagnosis reply sent without its API Name line still shows as cards:
+    // a numbered "1." item plus a Matching / Non-matching Symptoms section.
+    if (!apiName && looksLikeDiagnosis(text)) apiName = "diagnosis";
     return {
         apiName,
         cleanContent: text.replace(marker, "").trim(),
         isDiagnosis: apiName === "diagnosis" || apiName === "attachment",
     };
+}
+
+function looksLikeDiagnosis(text: string): boolean {
+    if (/^\s*[{[]/.test(text)) return false;
+    const firstItem = /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?1\.[ \t]+\S/m.test(text);
+    const symptoms = /^[ \t]*(?:[-*•][ \t]+)?(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:Matching|Non[- ]?matching|Missing)[ \t]+Symptoms/im.test(text);
+    return firstItem && symptoms;
 }
 
 /** Removes internal API Name markers and horizontal rule separators from a hypothesis response. */

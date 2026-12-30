@@ -191,6 +191,8 @@ function separateConclusion(body: string): { body: string; conclusion: string } 
   return { body: body.trim(), conclusion: "" };
 }
 
+const AGAINST_LABEL = /^(?:less typical|atypical|not typical|less consistent|less characteristic|against|not supporting|does not fit|doesn't fit|missing|absent|non[- ]?matching|not matching)[^:]{0,40}:\s*(.*)$/i;
+
 function parseDiagnosisBody(body: string): {
   description: string[];
   sections: FindingSection[];
@@ -225,6 +227,19 @@ function parseDiagnosisBody(body: string): {
 
     const text = cleanText(rawLine);
     if (!text) continue;
+
+    // A "Less typical: ..." line inside Matching Symptoms is a finding that argues
+    // against the diagnosis: move it to its own Non-Matching Symptoms box.
+    const against = AGAINST_LABEL.exec(text);
+    if (against && activeSection?.kind === "matching") {
+      let target = sections.find(section => section.kind === "nonmatching");
+      if (!target) {
+        target = { label: "Non-Matching Symptoms", kind: "nonmatching", items: [] };
+        sections.push(target);
+      }
+      target.items.push(against[1].trim() || text);
+      continue;
+    }
 
     if (activeSection && !readingDescription) {
       activeSection.items.push(text);
