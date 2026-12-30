@@ -386,3 +386,18 @@ test("patient details get an avatar card by default", async () => {
     assert.equal(wrap({ id: "root", component: "Card", title: "X", avatar: "https://y", rows: [{ label: "Age", value: "1" }] }).avatar, "https://y");
     assert.equal(wrap({ id: "root", component: "KeyValue", pairs: [{ label: "Viral load", value: "<50" }] }).component, "KeyValue");
 });
+
+test("getPatientDisplayContext shows a Health ID only card without inventing patient data", () => {
+    const resolved = getPatientDisplayContext({
+        contextVersion: 1, application: "OPD", screen: "", screenTitle: "Visit Details",
+        activeTab: "", patientHealthId: "TEST001", data: {},
+    });
+    assert.equal(resolved?.healthId, "TEST001");
+    assert.equal(resolved?.displayName, "");
+    assert.equal(resolved?.phoneNumber, "");
+    assert.equal(resolved?.visitId, "");
+    assert.equal(getPatientDisplayContext({
+        contextVersion: 1, application: "OPD", screen: "", screenTitle: "", activeTab: "",
+        patientHealthId: "", data: {},
+    }), null);
+});

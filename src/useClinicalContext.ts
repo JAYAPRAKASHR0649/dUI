@@ -46,8 +46,26 @@ export function getPatientDisplayContext(
         "LocalVisit"
     );
 
+    // Only a Health ID: show a card with just the ID and screen, no other patient data.
+    const healthIdOnly = (): PatientDisplayContext | null => {
+        const healthId = toText(context.patientHealthId);
+        if (!healthId) return null;
+        return {
+            patientId: healthId,
+            displayName: "",
+            healthId,
+            phoneNumber: "",
+            birthdate: "",
+            genderId: "",
+            visitId: "",
+            visitDate: "",
+            application: context.application,
+            screenTitle: context.screenTitle
+        };
+    };
+
     if (!patient || !visit) {
-        return null;
+        return healthIdOnly();
     }
 
     const patientId = toText(patient.Id);
@@ -61,7 +79,7 @@ export function getPatientDisplayContext(
         visitId === "0" ||
         patientId !== visitPatientId
     ) {
-        return null;
+        return healthIdOnly();
     }
 
     const displayName =
@@ -72,7 +90,7 @@ export function getPatientDisplayContext(
         ].filter(Boolean).join(" ");
 
     if (!displayName) {
-        return null;
+        return healthIdOnly();
     }
 
     return {

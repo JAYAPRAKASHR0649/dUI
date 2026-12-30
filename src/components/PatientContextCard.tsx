@@ -18,7 +18,8 @@ function getAge(birthdate: string): string {
 }
 
 export default function PatientContextCard({ patient, onClose }: Props) {
-    const initials = patient.displayName.trim().split(/\s+/).slice(0, 2)
+    const name = patient.displayName.trim() || "Patient";
+    const initials = name.split(/\s+/).slice(0, 2)
         .map(word => word[0]?.toUpperCase()).join("");
     const age = getAge(patient.birthdate);
     const rows = [
@@ -37,7 +38,7 @@ export default function PatientContextCard({ patient, onClose }: Props) {
             <div className="lv-patient-profile">
                 <div className="lv-patient-initials">{initials}</div>
                 <div>
-                    <h2>{patient.displayName}</h2>
+                    <h2>{name}</h2>
                     <p>{[age, patient.application].filter(Boolean).join(" · ")}</p>
                 </div>
             </div>

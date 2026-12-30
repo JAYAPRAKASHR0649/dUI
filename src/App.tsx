@@ -1091,7 +1091,7 @@ function LuveloChat({
                                     <path d="M5.5 16a3.5 3.5 0 0 1 7 0M15 9h3M15 13h3" />
                                 </svg>
                                 <span className="lv-patient-header-text">
-                                    <span className="lv-patient-header-name" title={patient.displayName}>{patient.displayName}</span>
+                                    <span className="lv-patient-header-name" title={patient.displayName || "Patient"}>{patient.displayName || "Patient"}</span>
                                     <span className="lv-patient-header-id" title={patient.healthId}>{patient.healthId || "Health ID unavailable"}</span>
                                 </span>
                             </button>
