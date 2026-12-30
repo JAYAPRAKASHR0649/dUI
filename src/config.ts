@@ -24,6 +24,9 @@ export const APP_CONFIG = {
     },
     speech: {
         transcriptionUrl: text("VITE_SPEECH_TRANSCRIBE_URL"),
+        // Sent as client_id / client_secret headers; the DxGPT client is used when these are not set.
+        clientId: text("VITE_SPEECH_CLIENT_ID", text("VITE_DXGPT_CLIENT_ID")),
+        clientSecret: text("VITE_SPEECH_CLIENT_SECRET", text("VITE_DXGPT_CLIENT_SECRET")),
         timeoutMs: num("VITE_SPEECH_TIMEOUT_SECONDS", 60) * 1000,
     },
     dxgpt: {

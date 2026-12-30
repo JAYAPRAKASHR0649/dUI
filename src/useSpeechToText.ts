@@ -173,8 +173,17 @@ export function useSpeechToText({
                             fileName,
 
                         "X-Audio-Type":
-                            contentType
+                            contentType,
+
+                        ...(APP_CONFIG.speech.clientId && APP_CONFIG.speech.clientSecret
+                            ? {
+                                client_id: APP_CONFIG.speech.clientId,
+                                client_secret: APP_CONFIG.speech.clientSecret
+                            }
+                            : {})
                     },
+
+                    credentials: "omit",
 
                     body: audioBlob,
 
