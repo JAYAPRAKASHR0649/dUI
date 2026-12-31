@@ -1,4 +1,5 @@
 import { APP_CONFIG } from "./config";
+import luveloLogo from "./assets/luvelo-logo.png";
 import {
     Component,
     createContext,
@@ -128,24 +129,7 @@ function formatFinalResult(value: unknown): string {
 // Render from display copies only. Agent history is never modified.
 /** Luvelo brand mark: two crossed capsules with four corner dots. */
 function LuveloLogo({ size = 30 }: { size?: number }) {
-    return (
-                            <svg width={size} height={size} viewBox="0 0 100 100" fill="none" strokeWidth="6" strokeLinecap="round">
-                                {/* "\\" capsule: red top-left half, yellow bottom-right half */}
-                                <g transform="rotate(45 50 50)">
-                                    <path d="M50 30 H35 a20 20 0 0 0 0 40 H50" stroke="#EF3B36" />
-                                    <path d="M50 30 H65 a20 20 0 0 1 0 40 H50" stroke="#F5C531" />
-                                </g>
-                                {/* "/" capsule: dark blue top-right half, light blue bottom-left half */}
-                                <g transform="rotate(-45 50 50)">
-                                    <path d="M50 30 H35 a20 20 0 0 0 0 40 H50" stroke="#1E9BEA" />
-                                    <path d="M50 30 H65 a20 20 0 0 1 0 40 H50" stroke="#0A5EA8" />
-                                </g>
-                                <circle cx="14" cy="14" r="9" fill="#EF3B36" />
-                                <circle cx="86" cy="14" r="9" fill="#0A5EA8" />
-                                <circle cx="14" cy="86" r="9" fill="#1E9BEA" />
-                                <circle cx="86" cy="86" r="9" fill="#F5C531" />
-                            </svg>
-    );
+    return <img src={luveloLogo} width={size} height={size} alt="" draggable={false} style={{ display: "block", objectFit: "contain" }} />;
 }
 
 /**
