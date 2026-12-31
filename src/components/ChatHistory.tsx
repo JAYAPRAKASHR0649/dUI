@@ -204,10 +204,6 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
         if (!available) return "";
         // A second quick send waits for the first save instead of creating another chat.
         if (creating.current) return creating.current;
-        const current = optionsRef.current.getHealthId().trim();
-        if (activeHealthId.current && current && activeHealthId.current !== current) {
-            return "This chat belongs to another patient. Start a new chat for the patient on this screen.";
-        }
         if (activeChat.current) {
             // Renew the access token shortly before it runs out, so long chats keep saving.
             if (tokenExpires.current && tokenExpires.current - Date.now() < 10 * 60 * 1000) {
@@ -245,10 +241,6 @@ export function useChatHistory(agent: AgentLike, options: ChatHistoryOptions): C
         if (!available || agent.isRunning) return;
         const summary = chatsRef.current.find((c) => c.id === id);
         const current = optionsRef.current.getHealthId().trim();
-        if (summary?.healthId && current && summary.healthId !== current) {
-            setError("This chat belongs to another patient. Open it from that patient's screen.");
-            return;
-        }
         setOpening(true);
         try {
             const opened = await call<{ ChatToken?: string; ChatTokenExpiresAt?: string | null }>("open", { chatId: id });

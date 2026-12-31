@@ -401,3 +401,14 @@ test("getPatientDisplayContext shows a Health ID only card without inventing pat
         patientHealthId: "", data: {},
     }), null);
 });
+
+test("getPatientDisplayContext shows the full card from patient details without a visit", () => {
+    const resolved = getPatientDisplayContext({
+        contextVersion: 1, application: "OPD", screen: "", screenTitle: "Visit Details",
+        patientHealthId: "TEST001",
+        data: { patientDetails: [{ LocalPatient: { Id: "1001", FirstName: "Test", LastName: "Patient", HealthID: "TEST001", Phone1: "9876543210" } }] },
+    });
+    assert.equal(resolved?.displayName, "Test Patient");
+    assert.equal(resolved?.phoneNumber, "9876543210");
+    assert.equal(resolved?.visitId, "");
+});

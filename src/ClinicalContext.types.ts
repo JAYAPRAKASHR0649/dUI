@@ -8,7 +8,6 @@ export interface ClinicalApplicationContext {
 
     screenTitle: string;
 
-    activeTab: string;
 
     contextScope?: string;
 
@@ -29,7 +28,6 @@ export const DEFAULT_CLINICAL_CONTEXT:
 
         screenTitle: "",
 
-        activeTab: "",
 
         contextScope: "",
 

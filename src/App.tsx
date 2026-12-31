@@ -1291,7 +1291,6 @@ export default function App({
                 application: ctx?.application ?? "",
                 screen: ctx?.screen ?? "",
                 screenTitle: ctx?.screenTitle ?? "",
-                activeTab: ctx?.activeTab ?? "",
                 PatientHealthId: healthId || null,
                 data: ctx?.data ?? {},
                 dataCheck: checkContextData(ctx?.data, healthId),

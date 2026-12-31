@@ -64,21 +64,19 @@ export function getPatientDisplayContext(
         };
     };
 
-    if (!patient || !visit) {
+    if (!patient) {
         return healthIdOnly();
     }
 
     const patientId = toText(patient.Id);
-    const visitPatientId = toText(visit.PatientId);
-    const visitId = toText(visit.Id);
 
-    if (
-        !patientId ||
-        patientId === "0" ||
-        !visitId ||
-        visitId === "0" ||
-        patientId !== visitPatientId
-    ) {
+    if (!patientId || patientId === "0") {
+        return healthIdOnly();
+    }
+
+    // The visit is optional; when one is given it must belong to this patient.
+    const visitId = visit ? toText(visit.Id) : "";
+    if (visit && (!visitId || visitId === "0" || toText(visit.PatientId) !== patientId)) {
         return healthIdOnly();
     }
 
@@ -109,7 +107,7 @@ export function getPatientDisplayContext(
 
         visitId,
 
-        visitDate: toText(visit.DateTime),
+        visitDate: visit ? toText(visit.DateTime) : "",
 
         application: context.application,
 

@@ -8,7 +8,12 @@ interface Props {
 
 function getAge(birthdate: string): string {
     if (!birthdate) return "";
-    const birth = new Date(birthdate);
+    // DD-MM-YYYY (or DD/MM/YYYY, DD.MM.YYYY); otherwise ISO such as YYYY-MM-DD.
+    const dmy = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(birthdate.trim());
+    const birth = dmy
+        ? new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]))
+        : new Date(birthdate);
+    if (dmy && (birth.getDate() !== Number(dmy[1]) || birth.getMonth() !== Number(dmy[2]) - 1)) return "";
     const now = new Date();
     if (Number.isNaN(birth.getTime()) || birth > now || birth.getFullYear() < 1900) return "";
     let age = now.getFullYear() - birth.getFullYear();
@@ -25,7 +30,7 @@ export default function PatientContextCard({ patient, onClose }: Props) {
     const rows = [
         { label: "Patient Health ID", value: patient.healthId, path: "M4 7h16v12H4zM8 7V4h8v3M8 12h3M8 15h3M15 12h2M15 15h2" },
         { label: "Phone number", value: patient.phoneNumber, path: "M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z" },
-        { label: "Visit ID", value: patient.visitId, path: "M4 6h16v15H4zM8 3v6M16 3v6M4 11h16" },
+        ...(patient.visitId ? [{ label: "Visit ID", value: patient.visitId, path: "M4 6h16v15H4zM8 3v6M16 3v6M4 11h16" }] : []),
         { label: "Application", value: patient.application, path: "M4 21V5h16v16M9 21v-5h6v5M9 9h6M12 6v6" },
         { label: "Current screen", value: patient.screenTitle, path: "M3 4h18v13H3zM12 17v4M8 21h8" }
     ];
