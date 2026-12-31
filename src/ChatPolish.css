@@ -23,6 +23,26 @@
     margin-block: 0 !important;
     min-height: 0;
 }
+/* Plain text replies: same padding and type as the rest of the chat. */
+.luvelo-widget [data-testid="copilot-assistant-message"] {
+    padding: 4px 12px !important;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.luvelo-widget [data-testid="copilot-assistant-message"] .cpk\:prose,
+.luvelo-widget [data-testid="copilot-assistant-message"] p,
+.luvelo-widget [data-testid="copilot-assistant-message"] li,
+.luvelo-widget [data-testid="copilot-assistant-message"] td {
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    font-size: 13px !important;
+    line-height: 20px !important;
+}
+.luvelo-widget [data-testid="copilot-assistant-message"] p {
+    margin: 0 0 8px !important;
+}
+.luvelo-widget [data-testid="copilot-assistant-message"] p:last-child {
+    margin-bottom: 0 !important;
+}
 .luvelo-widget .luvelo-scroll-latest-row {
     display: flex;
     flex: 0 0 auto;
