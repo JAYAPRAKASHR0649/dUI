@@ -11,6 +11,9 @@
     flex: 1 1 0;
     min-height: 0;
     padding-bottom: 8px !important;
+    /* Same side inset as the message box below. */
+    padding-left: 16px !important;
+    padding-right: 16px !important;
 }
 .luvelo-widget .luvelo-transcript-frame .luvelo-followup-ui,
 .luvelo-widget .luvelo-transcript-frame .luvelo-medical-result {
@@ -25,7 +28,7 @@
 }
 /* Plain text replies: same padding and type as the rest of the chat. */
 .luvelo-widget [data-testid="copilot-assistant-message"] {
-    padding: 4px 12px !important;
+    padding: 4px 0 !important;
     box-sizing: border-box;
     max-width: 100%;
 }
